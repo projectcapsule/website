@@ -2516,42 +2516,53 @@ Devices restricts DeviceClass references in ResourceClaims and ResourceClaimTemp
 
 | **Name** | **Type** | **Description** | **Required** |
 | :---- | :---- | :----------- | :-------- |
-| **[classes](#rulestatusspecindexenforcedevicesclassesindex)** | []object | Classes matches DeviceClasses by name or existing class labels. Entries are<br>ORed; each requested class is evaluated independently in rule order.<br>An applicable allow list rejects unmatched classes. Audit never grants access.<br>Legacy Tenant.spec.deviceClasses restrictions remain an additional boundary. | false |
+| **[classes](#rulestatusspecindexenforcedevicesclasses)** | object | Classes restricts device references independently of legacy Tenant restrictions. | false |
 
 
-### RuleStatus.spec[index].enforce.devices.classes[index]
-
-
-
-DeviceClassMatch ORs exact names, a name expression, and a label selector.
-At least one criterion is required by rule admission validation. As with
-placement expressions, this is checked outside CEL to bound schema cost.
-
-
-| **Name** | **Type** | **Description** | **Required** |
-| :---- | :---- | :----------- | :-------- |
-| **exact** | []string | Exact matches one of these class names. | false |
-| **exp** | string | Exp matches regular expression. | false |
-| **negate** | boolean | Negate inverts the match result. Omitted means false. | false |
-| **[selector](#rulestatusspecindexenforcedevicesclassesindexselector)** | object | Selector matches labels on the DeviceClass, not the claim or namespace.<br>Omitted means no label criterion; explicit {} matches every existing class.<br>References must resolve when selectors participate in allow/deny enforcement. | false |
-
-
-### RuleStatus.spec[index].enforce.devices.classes[index].selector
+### RuleStatus.spec[index].enforce.devices.classes
 
 
 
-Selector matches labels on the DeviceClass, not the claim or namespace.
-Omitted means no label criterion; explicit {} matches every existing class.
-References must resolve when selectors participate in allow/deny enforcement.
+Classes restricts device references independently of legacy Tenant restrictions.
 
 
 | **Name** | **Type** | **Description** | **Required** |
 | :---- | :---- | :----------- | :-------- |
-| **[matchExpressions](#rulestatusspecindexenforcedevicesclassesindexselectormatchexpressionsindex)** | []object | matchExpressions is a list of label selector requirements. The requirements are ANDed. | false |
+| **[device](#rulestatusspecindexenforcedevicesclassesdeviceindex)** | []object | Device matches every requested DeviceClass, including firstAvailable alternatives. | false |
+
+
+### RuleStatus.spec[index].enforce.devices.classes.device[index]
+
+
+
+ClassMatch matches a referenced class by name or by the class object's labels.
+Entries and their name/selector criteria are ORed. At least one criterion is
+required. An omitted selector has no label criterion; an explicit {} selects
+every existing class. Native resource-specific reference semantics still apply.
+
+
+| **Name** | **Type** | **Description** | **Required** |
+| :---- | :---- | :----------- | :-------- |
+| **exact** | []string | Exact matches one of the provided class names. | false |
+| **exp** | string | Exp matches the class name by regular expression. | false |
+| **negate** | boolean | Negate inverts the combined exact/exp name match, independently of Selector.<br>It requires at least one name criterion. | false |
+| **[selector](#rulestatusspecindexenforcedevicesclassesdeviceindexselector)** | object | Selector matches labels on the referenced class, not on its consumer. | false |
+
+
+### RuleStatus.spec[index].enforce.devices.classes.device[index].selector
+
+
+
+Selector matches labels on the referenced class, not on its consumer.
+
+
+| **Name** | **Type** | **Description** | **Required** |
+| :---- | :---- | :----------- | :-------- |
+| **[matchExpressions](#rulestatusspecindexenforcedevicesclassesdeviceindexselectormatchexpressionsindex)** | []object | matchExpressions is a list of label selector requirements. The requirements are ANDed. | false |
 | **matchLabels** | map[string]string | matchLabels is a map of {key,value} pairs. A single {key,value} in the matchLabels<br>map is equivalent to an element of matchExpressions, whose key field is "key", the<br>operator is "In", and the values array contains only "value". The requirements are ANDed. | false |
 
 
-### RuleStatus.spec[index].enforce.devices.classes[index].selector.matchExpressions[index]
+### RuleStatus.spec[index].enforce.devices.classes.device[index].selector.matchExpressions[index]
 
 
 
@@ -2575,30 +2586,102 @@ Enforcement for Ingress and Gateway API resource hostnames.
 
 | **Name** | **Type** | **Description** | **Required** |
 | :---- | :---- | :----------- | :-------- |
-| **[classes](#rulestatusspecindexenforceingressclassesindex)** | []object | Classes matches IngressClass or GatewayClass names and labels. Entries,<br>and the criteria within each entry, are ORed. Label selectors read the<br>referenced class, not the ingress or namespace. Exact and exp need no read.<br>Classless objects are rejected by applicable allow/deny class rules.<br>Legacy Tenant class restrictions remain an additional boundary. | false |
+| **[classes](#rulestatusspecindexenforceingressclasses)** | object | Classes restricts IngressClass and GatewayClass independently of Types. | false |
 | **[hostnames](#rulestatusspecindexenforceingresshostnamesindex)** | []object | Hostnames defines allowed, denied, or audited hostname expressions.<br>A resource targeted by an allow or deny rule must declare non-empty values<br>in all hostname fields. Audit-only rules record missing hostnames without<br>denying them. | false |
-| **types** | []enum | Types defines the resource kinds to which enforcement applies. Classes<br>apply to Ingress and Gateway; hostnames apply to every supported type.<br>Gateway targets gateway.networking.k8s.io/v1. Served v1beta1 Gateway<br>requests receive the same rules to prevent bypass through another version.<br/>*Enum*: Ingress, Route, ListenerSet, HTTPRoute, Gateway, TLSRoute, GRPCRoute<br/> | false |
+| **types** | []enum | Types defines the resource kinds to which hostname enforcement applies.<br>Gateway targets gateway.networking.k8s.io/v1. Served v1beta1 Gateway<br>requests receive the same rules to prevent bypass through another version.<br/>*Enum*: Ingress, Route, ListenerSet, HTTPRoute, Gateway, TLSRoute, GRPCRoute<br/> | false |
 
 
-### RuleStatus.spec[index].enforce.ingress.classes[index]
+### RuleStatus.spec[index].enforce.ingress.classes
 
 
 
-StorageClassMatch matches a class by name, or by the labels of the class
-object. Exact, exp and the label selector are ORed. The rule admission
-validator requires at least one of them. A class object that does not exist
-never matches the label selector.
+Classes restricts IngressClass and GatewayClass independently of Types.
 
 
 | **Name** | **Type** | **Description** | **Required** |
 | :---- | :---- | :----------- | :-------- |
-| **exact** | []string | Exact matches one of the provided class names exactly. | false |
+| **[gateway](#rulestatusspecindexenforceingressclassesgatewayindex)** | []object | Gateway matches GatewayClass references. | false |
+| **[ingress](#rulestatusspecindexenforceingressclassesingressindex)** | []object | Ingress matches IngressClass references, including the legacy annotation. | false |
+
+
+### RuleStatus.spec[index].enforce.ingress.classes.gateway[index]
+
+
+
+ClassMatch matches a referenced class by name or by the class object's labels.
+Entries and their name/selector criteria are ORed. At least one criterion is
+required. An omitted selector has no label criterion; an explicit {} selects
+every existing class. Native resource-specific reference semantics still apply.
+
+
+| **Name** | **Type** | **Description** | **Required** |
+| :---- | :---- | :----------- | :-------- |
+| **exact** | []string | Exact matches one of the provided class names. | false |
 | **exp** | string | Exp matches the class name by regular expression. | false |
-| **[matchExpressions](#rulestatusspecindexenforceingressclassesindexmatchexpressionsindex)** | []object | matchExpressions is a list of label selector requirements. The requirements are ANDed. | false |
+| **negate** | boolean | Negate inverts the combined exact/exp name match, independently of Selector.<br>It requires at least one name criterion. | false |
+| **[selector](#rulestatusspecindexenforceingressclassesgatewayindexselector)** | object | Selector matches labels on the referenced class, not on its consumer. | false |
+
+
+### RuleStatus.spec[index].enforce.ingress.classes.gateway[index].selector
+
+
+
+Selector matches labels on the referenced class, not on its consumer.
+
+
+| **Name** | **Type** | **Description** | **Required** |
+| :---- | :---- | :----------- | :-------- |
+| **[matchExpressions](#rulestatusspecindexenforceingressclassesgatewayindexselectormatchexpressionsindex)** | []object | matchExpressions is a list of label selector requirements. The requirements are ANDed. | false |
 | **matchLabels** | map[string]string | matchLabels is a map of {key,value} pairs. A single {key,value} in the matchLabels<br>map is equivalent to an element of matchExpressions, whose key field is "key", the<br>operator is "In", and the values array contains only "value". The requirements are ANDed. | false |
 
 
-### RuleStatus.spec[index].enforce.ingress.classes[index].matchExpressions[index]
+### RuleStatus.spec[index].enforce.ingress.classes.gateway[index].selector.matchExpressions[index]
+
+
+
+A label selector requirement is a selector that contains values, a key, and an operator that
+relates the key and values.
+
+
+| **Name** | **Type** | **Description** | **Required** |
+| :---- | :---- | :----------- | :-------- |
+| **key** | string | key is the label key that the selector applies to. | true |
+| **operator** | string | operator represents a key's relationship to a set of values.<br>Valid operators are In, NotIn, Exists and DoesNotExist. | true |
+| **values** | []string | values is an array of string values. If the operator is In or NotIn,<br>the values array must be non-empty. If the operator is Exists or DoesNotExist,<br>the values array must be empty. This array is replaced during a strategic<br>merge patch. | false |
+
+
+### RuleStatus.spec[index].enforce.ingress.classes.ingress[index]
+
+
+
+ClassMatch matches a referenced class by name or by the class object's labels.
+Entries and their name/selector criteria are ORed. At least one criterion is
+required. An omitted selector has no label criterion; an explicit {} selects
+every existing class. Native resource-specific reference semantics still apply.
+
+
+| **Name** | **Type** | **Description** | **Required** |
+| :---- | :---- | :----------- | :-------- |
+| **exact** | []string | Exact matches one of the provided class names. | false |
+| **exp** | string | Exp matches the class name by regular expression. | false |
+| **negate** | boolean | Negate inverts the combined exact/exp name match, independently of Selector.<br>It requires at least one name criterion. | false |
+| **[selector](#rulestatusspecindexenforceingressclassesingressindexselector)** | object | Selector matches labels on the referenced class, not on its consumer. | false |
+
+
+### RuleStatus.spec[index].enforce.ingress.classes.ingress[index].selector
+
+
+
+Selector matches labels on the referenced class, not on its consumer.
+
+
+| **Name** | **Type** | **Description** | **Required** |
+| :---- | :---- | :----------- | :-------- |
+| **[matchExpressions](#rulestatusspecindexenforceingressclassesingressindexselectormatchexpressionsindex)** | []object | matchExpressions is a list of label selector requirements. The requirements are ANDed. | false |
+| **matchLabels** | map[string]string | matchLabels is a map of {key,value} pairs. A single {key,value} in the matchLabels<br>map is equivalent to an element of matchExpressions, whose key field is "key", the<br>operator is "In", and the values array contains only "value". The requirements are ANDed. | false |
+
+
+### RuleStatus.spec[index].enforce.ingress.classes.ingress[index].selector.matchExpressions[index]
 
 
 
@@ -2856,31 +2939,56 @@ and the classes storage objects may reference.
 
 | **Name** | **Type** | **Description** | **Required** |
 | :---- | :---- | :----------- | :-------- |
-| **[attributeClasses](#rulestatusspecindexenforcestorageattributeclassesindex)** | []object | AttributeClasses matches PersistentVolumeClaim<br>spec.volumeAttributesClassName. Entries are ORed. Targets don't apply. A<br>claim without a class is not matched, since Kubernetes then applies none.<br>Updates are only matched when they change the class to one other than<br>status.currentVolumeAttributesClassName: restoring the applied class<br>cancels a modification. | false |
-| **[classes](#rulestatusspecindexenforcestorageclassesindex)** | []object | Classes matches the class referenced by each targeted object. Entries are<br>ORed. An allow or deny rule requires the targeted object to name a class<br>whenever the class would otherwise be defaulted after admission. Without<br>targets, classes apply to every supported kind. | false |
-| **targets** | []enum | Targets selects the kinds whose class reference is matched against classes.<br>volumesnapshot matches VolumeSnapshot spec.volumeSnapshotClassName.<br>Omitted targets select every supported kind. Requires classes.<br/>*Enum*: volumesnapshot<br/> | false |
-| **[volumes](#rulestatusspecindexenforcestoragevolumesindex)** | []object | Volumes matches additional PersistentVolumes. Entries are ORed. Conditions<br>on the enclosing enforcement rule must also match. The last matching<br>allow/deny decides the exception; audit never grants access. | false |
+| **[classes](#rulestatusspecindexenforcestorageclasses)** | object | Classes restricts each storage class family independently. | false |
+| **[volumes](#rulestatusspecindexenforcestoragevolumesindex)** | []object | Volumes matches additional unlabeled PVs. Tenant ownership remains an independent boundary. | false |
 
 
-### RuleStatus.spec[index].enforce.storage.attributeClasses[index]
+### RuleStatus.spec[index].enforce.storage.classes
 
 
 
-StorageClassMatch matches a class by name, or by the labels of the class
-object. Exact, exp and the label selector are ORed. The rule admission
-validator requires at least one of them. A class object that does not exist
-never matches the label selector.
+Classes restricts each storage class family independently.
 
 
 | **Name** | **Type** | **Description** | **Required** |
 | :---- | :---- | :----------- | :-------- |
-| **exact** | []string | Exact matches one of the provided class names exactly. | false |
+| **[attributes](#rulestatusspecindexenforcestorageclassesattributesindex)** | []object | Attributes matches PVC volumeAttributesClassName, including claim templates. Unset and empty names are not matched. Restoring the applied class cancels a modification. | false |
+| **[snapshot](#rulestatusspecindexenforcestorageclassessnapshotindex)** | []object | Snapshot matches VolumeSnapshot volumeSnapshotClassName. Pre-provisioned snapshots retain native behavior; dynamic snapshots must settle their class when enforcement cannot safely defer to the snapshot-controller. | false |
+| **[storage](#rulestatusspecindexenforcestorageclassesstorageindex)** | []object | Storage matches PVC storageClassName, including embedded claim templates. Explicit empty names opt out of provisioning. Enforcing rules reject unresolved omitted names so later defaulting cannot bypass request audiences. | false |
+
+
+### RuleStatus.spec[index].enforce.storage.classes.attributes[index]
+
+
+
+ClassMatch matches a referenced class by name or by the class object's labels.
+Entries and their name/selector criteria are ORed. At least one criterion is
+required. An omitted selector has no label criterion; an explicit {} selects
+every existing class. Native resource-specific reference semantics still apply.
+
+
+| **Name** | **Type** | **Description** | **Required** |
+| :---- | :---- | :----------- | :-------- |
+| **exact** | []string | Exact matches one of the provided class names. | false |
 | **exp** | string | Exp matches the class name by regular expression. | false |
-| **[matchExpressions](#rulestatusspecindexenforcestorageattributeclassesindexmatchexpressionsindex)** | []object | matchExpressions is a list of label selector requirements. The requirements are ANDed. | false |
+| **negate** | boolean | Negate inverts the combined exact/exp name match, independently of Selector.<br>It requires at least one name criterion. | false |
+| **[selector](#rulestatusspecindexenforcestorageclassesattributesindexselector)** | object | Selector matches labels on the referenced class, not on its consumer. | false |
+
+
+### RuleStatus.spec[index].enforce.storage.classes.attributes[index].selector
+
+
+
+Selector matches labels on the referenced class, not on its consumer.
+
+
+| **Name** | **Type** | **Description** | **Required** |
+| :---- | :---- | :----------- | :-------- |
+| **[matchExpressions](#rulestatusspecindexenforcestorageclassesattributesindexselectormatchexpressionsindex)** | []object | matchExpressions is a list of label selector requirements. The requirements are ANDed. | false |
 | **matchLabels** | map[string]string | matchLabels is a map of {key,value} pairs. A single {key,value} in the matchLabels<br>map is equivalent to an element of matchExpressions, whose key field is "key", the<br>operator is "In", and the values array contains only "value". The requirements are ANDed. | false |
 
 
-### RuleStatus.spec[index].enforce.storage.attributeClasses[index].matchExpressions[index]
+### RuleStatus.spec[index].enforce.storage.classes.attributes[index].selector.matchExpressions[index]
 
 
 
@@ -2895,25 +3003,84 @@ relates the key and values.
 | **values** | []string | values is an array of string values. If the operator is In or NotIn,<br>the values array must be non-empty. If the operator is Exists or DoesNotExist,<br>the values array must be empty. This array is replaced during a strategic<br>merge patch. | false |
 
 
-### RuleStatus.spec[index].enforce.storage.classes[index]
+### RuleStatus.spec[index].enforce.storage.classes.snapshot[index]
 
 
 
-StorageClassMatch matches a class by name, or by the labels of the class
-object. Exact, exp and the label selector are ORed. The rule admission
-validator requires at least one of them. A class object that does not exist
-never matches the label selector.
+ClassMatch matches a referenced class by name or by the class object's labels.
+Entries and their name/selector criteria are ORed. At least one criterion is
+required. An omitted selector has no label criterion; an explicit {} selects
+every existing class. Native resource-specific reference semantics still apply.
 
 
 | **Name** | **Type** | **Description** | **Required** |
 | :---- | :---- | :----------- | :-------- |
-| **exact** | []string | Exact matches one of the provided class names exactly. | false |
+| **exact** | []string | Exact matches one of the provided class names. | false |
 | **exp** | string | Exp matches the class name by regular expression. | false |
-| **[matchExpressions](#rulestatusspecindexenforcestorageclassesindexmatchexpressionsindex)** | []object | matchExpressions is a list of label selector requirements. The requirements are ANDed. | false |
+| **negate** | boolean | Negate inverts the combined exact/exp name match, independently of Selector.<br>It requires at least one name criterion. | false |
+| **[selector](#rulestatusspecindexenforcestorageclassessnapshotindexselector)** | object | Selector matches labels on the referenced class, not on its consumer. | false |
+
+
+### RuleStatus.spec[index].enforce.storage.classes.snapshot[index].selector
+
+
+
+Selector matches labels on the referenced class, not on its consumer.
+
+
+| **Name** | **Type** | **Description** | **Required** |
+| :---- | :---- | :----------- | :-------- |
+| **[matchExpressions](#rulestatusspecindexenforcestorageclassessnapshotindexselectormatchexpressionsindex)** | []object | matchExpressions is a list of label selector requirements. The requirements are ANDed. | false |
 | **matchLabels** | map[string]string | matchLabels is a map of {key,value} pairs. A single {key,value} in the matchLabels<br>map is equivalent to an element of matchExpressions, whose key field is "key", the<br>operator is "In", and the values array contains only "value". The requirements are ANDed. | false |
 
 
-### RuleStatus.spec[index].enforce.storage.classes[index].matchExpressions[index]
+### RuleStatus.spec[index].enforce.storage.classes.snapshot[index].selector.matchExpressions[index]
+
+
+
+A label selector requirement is a selector that contains values, a key, and an operator that
+relates the key and values.
+
+
+| **Name** | **Type** | **Description** | **Required** |
+| :---- | :---- | :----------- | :-------- |
+| **key** | string | key is the label key that the selector applies to. | true |
+| **operator** | string | operator represents a key's relationship to a set of values.<br>Valid operators are In, NotIn, Exists and DoesNotExist. | true |
+| **values** | []string | values is an array of string values. If the operator is In or NotIn,<br>the values array must be non-empty. If the operator is Exists or DoesNotExist,<br>the values array must be empty. This array is replaced during a strategic<br>merge patch. | false |
+
+
+### RuleStatus.spec[index].enforce.storage.classes.storage[index]
+
+
+
+ClassMatch matches a referenced class by name or by the class object's labels.
+Entries and their name/selector criteria are ORed. At least one criterion is
+required. An omitted selector has no label criterion; an explicit {} selects
+every existing class. Native resource-specific reference semantics still apply.
+
+
+| **Name** | **Type** | **Description** | **Required** |
+| :---- | :---- | :----------- | :-------- |
+| **exact** | []string | Exact matches one of the provided class names. | false |
+| **exp** | string | Exp matches the class name by regular expression. | false |
+| **negate** | boolean | Negate inverts the combined exact/exp name match, independently of Selector.<br>It requires at least one name criterion. | false |
+| **[selector](#rulestatusspecindexenforcestorageclassesstorageindexselector)** | object | Selector matches labels on the referenced class, not on its consumer. | false |
+
+
+### RuleStatus.spec[index].enforce.storage.classes.storage[index].selector
+
+
+
+Selector matches labels on the referenced class, not on its consumer.
+
+
+| **Name** | **Type** | **Description** | **Required** |
+| :---- | :---- | :----------- | :-------- |
+| **[matchExpressions](#rulestatusspecindexenforcestorageclassesstorageindexselectormatchexpressionsindex)** | []object | matchExpressions is a list of label selector requirements. The requirements are ANDed. | false |
+| **matchLabels** | map[string]string | matchLabels is a map of {key,value} pairs. A single {key,value} in the matchLabels<br>map is equivalent to an element of matchExpressions, whose key field is "key", the<br>operator is "In", and the values array contains only "value". The requirements are ANDed. | false |
+
+
+### RuleStatus.spec[index].enforce.storage.classes.storage[index].selector.matchExpressions[index]
 
 
 
@@ -2937,7 +3104,7 @@ PersistentVolumeMatch matches labels on the referenced PersistentVolume.
 
 | **Name** | **Type** | **Description** | **Required** |
 | :---- | :---- | :----------- | :-------- |
-| **[selector](#rulestatusspecindexenforcestoragevolumesindexselector)** | object | Selector matches existing PV labels, independently of PVC.spec.selector.<br>An explicit empty selector matches all PVs. Capsule's tenant ownership<br>label cannot be overridden by a selector or an allow decision. | true |
+| **[selector](#rulestatusspecindexenforcestoragevolumesindexselector)** | object | Selector matches existing PV labels. An explicit {} matches all PVs.<br>Capsule tenant ownership cannot be overridden by a selector or allow decision. | true |
 | **name** | string | Name identifies this match in admission and audit messages. | false |
 
 
@@ -2945,9 +3112,8 @@ PersistentVolumeMatch matches labels on the referenced PersistentVolume.
 
 
 
-Selector matches existing PV labels, independently of PVC.spec.selector.
-An explicit empty selector matches all PVs. Capsule's tenant ownership
-label cannot be overridden by a selector or an allow decision.
+Selector matches existing PV labels. An explicit {} matches all PVs.
+Capsule tenant ownership cannot be overridden by a selector or allow decision.
 
 
 | **Name** | **Type** | **Description** | **Required** |
@@ -3008,21 +3174,34 @@ Classes matches the classes referenced by Pods.
 
 
 
-StorageClassMatch matches a class by name, or by the labels of the class
-object. Exact, exp and the label selector are ORed. The rule admission
-validator requires at least one of them. A class object that does not exist
-never matches the label selector.
+ClassMatch matches a referenced class by name or by the class object's labels.
+Entries and their name/selector criteria are ORed. At least one criterion is
+required. An omitted selector has no label criterion; an explicit {} selects
+every existing class. Native resource-specific reference semantics still apply.
 
 
 | **Name** | **Type** | **Description** | **Required** |
 | :---- | :---- | :----------- | :-------- |
-| **exact** | []string | Exact matches one of the provided class names exactly. | false |
+| **exact** | []string | Exact matches one of the provided class names. | false |
 | **exp** | string | Exp matches the class name by regular expression. | false |
-| **[matchExpressions](#rulestatusspecindexenforceworkloadsclassespriorityindexmatchexpressionsindex)** | []object | matchExpressions is a list of label selector requirements. The requirements are ANDed. | false |
+| **negate** | boolean | Negate inverts the combined exact/exp name match, independently of Selector.<br>It requires at least one name criterion. | false |
+| **[selector](#rulestatusspecindexenforceworkloadsclassespriorityindexselector)** | object | Selector matches labels on the referenced class, not on its consumer. | false |
+
+
+### RuleStatus.spec[index].enforce.workloads.classes.priority[index].selector
+
+
+
+Selector matches labels on the referenced class, not on its consumer.
+
+
+| **Name** | **Type** | **Description** | **Required** |
+| :---- | :---- | :----------- | :-------- |
+| **[matchExpressions](#rulestatusspecindexenforceworkloadsclassespriorityindexselectormatchexpressionsindex)** | []object | matchExpressions is a list of label selector requirements. The requirements are ANDed. | false |
 | **matchLabels** | map[string]string | matchLabels is a map of {key,value} pairs. A single {key,value} in the matchLabels<br>map is equivalent to an element of matchExpressions, whose key field is "key", the<br>operator is "In", and the values array contains only "value". The requirements are ANDed. | false |
 
 
-### RuleStatus.spec[index].enforce.workloads.classes.priority[index].matchExpressions[index]
+### RuleStatus.spec[index].enforce.workloads.classes.priority[index].selector.matchExpressions[index]
 
 
 
@@ -3041,21 +3220,34 @@ relates the key and values.
 
 
 
-StorageClassMatch matches a class by name, or by the labels of the class
-object. Exact, exp and the label selector are ORed. The rule admission
-validator requires at least one of them. A class object that does not exist
-never matches the label selector.
+ClassMatch matches a referenced class by name or by the class object's labels.
+Entries and their name/selector criteria are ORed. At least one criterion is
+required. An omitted selector has no label criterion; an explicit {} selects
+every existing class. Native resource-specific reference semantics still apply.
 
 
 | **Name** | **Type** | **Description** | **Required** |
 | :---- | :---- | :----------- | :-------- |
-| **exact** | []string | Exact matches one of the provided class names exactly. | false |
+| **exact** | []string | Exact matches one of the provided class names. | false |
 | **exp** | string | Exp matches the class name by regular expression. | false |
-| **[matchExpressions](#rulestatusspecindexenforceworkloadsclassesruntimeindexmatchexpressionsindex)** | []object | matchExpressions is a list of label selector requirements. The requirements are ANDed. | false |
+| **negate** | boolean | Negate inverts the combined exact/exp name match, independently of Selector.<br>It requires at least one name criterion. | false |
+| **[selector](#rulestatusspecindexenforceworkloadsclassesruntimeindexselector)** | object | Selector matches labels on the referenced class, not on its consumer. | false |
+
+
+### RuleStatus.spec[index].enforce.workloads.classes.runtime[index].selector
+
+
+
+Selector matches labels on the referenced class, not on its consumer.
+
+
+| **Name** | **Type** | **Description** | **Required** |
+| :---- | :---- | :----------- | :-------- |
+| **[matchExpressions](#rulestatusspecindexenforceworkloadsclassesruntimeindexselectormatchexpressionsindex)** | []object | matchExpressions is a list of label selector requirements. The requirements are ANDed. | false |
 | **matchLabels** | map[string]string | matchLabels is a map of {key,value} pairs. A single {key,value} in the matchLabels<br>map is equivalent to an element of matchExpressions, whose key field is "key", the<br>operator is "In", and the values array contains only "value". The requirements are ANDed. | false |
 
 
-### RuleStatus.spec[index].enforce.workloads.classes.runtime[index].matchExpressions[index]
+### RuleStatus.spec[index].enforce.workloads.classes.runtime[index].selector.matchExpressions[index]
 
 
 
@@ -3830,10 +4022,11 @@ Mutated values remain subject to all applicable enforcement rules.
 
 | **Name** | **Type** | **Description** | **Required** |
 | :---- | :---- | :----------- | :-------- |
-| **action** | enum | Action chooses how explicitly supplied properties are applied.<br>Merge fills an empty schedulerName, an omitted priority or runtime class and absent security profiles, sets hostUsers, readOnlyRootFilesystem, registries.imagePullPolicy,<br>and map keys, adds missing imagePullSecrets by name, upserts lists, and conjoins required affinity.<br>Replace replaces each supplied property in full: scheduler, classes.priority, classes.runtime, hostUsers, readOnlyRootFilesystem, registries.imagePullPolicy, nodeSelector,<br>registries.imagePullSecrets, tolerations, topologySpreadConstraints, affinity, or security profiles. Omitted properties are<br>retained. Supplying affinity replaces all its branches, including omitted ones.<br>ListenerSet parent references are atomic: merge fills an absent or null<br>reference, while replace replaces the entire supplied reference.<br>DeviceClass defaults support merge only, preserving every explicit class name.<br/>*Enum*: merge, replace<br/>*Default*: merge<br/> | false |
+| **action** | enum | Action chooses how explicitly supplied properties are applied.<br>Merge fills an empty schedulerName, omitted class references and absent security profiles, sets hostUsers, readOnlyRootFilesystem, registries.imagePullPolicy,<br>and map keys, adds missing imagePullSecrets by name, upserts lists, and conjoins required affinity.<br>Replace replaces each supplied property in full: scheduler, classes.priority, classes.runtime, storage.classes, hostUsers, readOnlyRootFilesystem, registries.imagePullPolicy, nodeSelector,<br>registries.imagePullSecrets, tolerations, topologySpreadConstraints, affinity, or security profiles. Omitted properties are<br>retained. Supplying affinity replaces all its branches, including omitted ones.<br>ListenerSet parent references are atomic: merge fills an absent or null<br>reference, while replace replaces the entire supplied reference.<br>DeviceClass defaults support merge only, preserving every explicit class name.<br/>*Enum*: merge, replace<br/>*Default*: merge<br/> | false |
 | **[conditions](#rulestatusspecindexmutateindexconditionsindex)** | []object | Conditions gate this entire mutation entry and inspect the object after<br>preceding mutations. All conditions must be true; empty means apply. | false |
 | **[devices](#rulestatusspecindexmutateindexdevices)** | object | Devices configures default DeviceClass references for DRA claims and templates. | false |
 | **[ingress](#rulestatusspecindexmutateindexingress)** | object | Ingress configures Kubernetes ingress and Gateway API resource mutations. | false |
+| **[storage](#rulestatusspecindexmutateindexstorage)** | object | Storage configures class assignments for PersistentVolumeClaims and dynamic VolumeSnapshots. | false |
 | **[workloads](#rulestatusspecindexmutateindexworkloads)** | object | WorkloadMutation contains typed native Pod values. Empty maps/lists are<br>preserved so replace can clear a property; nil means the property is omitted.<br>It applies on Pod creation. Security.ReadOnlyRootFilesystem and<br>Registries.ImagePullPolicy also apply to newly added ephemeral containers on<br>subresource updates. Existing containers are never reconciled.<br>On merge, later entries override hostUsers, readOnlyRootFilesystem, registries.imagePullPolicy, matching map keys,<br>tolerations and spread constraints.<br>On merge, required affinity restrictions from applicable entries are ANDed. | false |
 
 
@@ -3862,7 +4055,19 @@ Devices configures default DeviceClass references for DRA claims and templates.
 
 | **Name** | **Type** | **Description** | **Required** |
 | :---- | :---- | :----------- | :-------- |
-| **class** | string | Class fills an omitted, null, or empty deviceClassName in each existing<br>exactly request and firstAvailable alternative. Explicit names and request<br>structure are preserved. The first applicable default wins. Supports merge<br>only; replace is rejected to preserve scheduler-selected allocations.<br>Omitted or null supplies no default. Tenant and Namespace templates are<br>supported; rendered names must satisfy native DeviceClass name validation. | false |
+| **[classes](#rulestatusspecindexmutateindexdevicesclasses)** | object | Classes supplies defaults without replacing explicit class names. | false |
+
+
+### RuleStatus.spec[index].mutate[index].devices.classes
+
+
+
+Classes supplies defaults without replacing explicit class names.
+
+
+| **Name** | **Type** | **Description** | **Required** |
+| :---- | :---- | :----------- | :-------- |
+| **device** | string | Device fills an omitted, null or empty deviceClassName. The first applicable default wins. | false |
 
 
 ### RuleStatus.spec[index].mutate[index].ingress
@@ -3874,9 +4079,21 @@ Ingress configures Kubernetes ingress and Gateway API resource mutations.
 
 | **Name** | **Type** | **Description** | **Required** |
 | :---- | :---- | :----------- | :-------- |
-| **class** | string | Class sets the targeted Ingress or Gateway class on CREATE and UPDATE.<br>Merge fills an absent or empty class, preserving explicit field/annotation<br>values. Replace sets the class and keeps an existing ingress annotation in<br>sync. Rule changes do not reconcile existing objects. Templates are allowed;<br>rendered values must be valid DNS subdomains. Omitted leaves it unchanged. | false |
+| **[classes](#rulestatusspecindexmutateindexingressclasses)** | object | Classes assigns IngressClass and GatewayClass independently. | false |
 | **[listenerSets](#rulestatusspecindexmutateindexingresslistenersets)** | object | ListenerSets configures gateway.networking.k8s.io/v1 ListenerSets. | false |
-| **types** | []enum | Types selects the kinds whose class is set. Required when class is supplied.<br>Gateway targets gateway.networking.k8s.io/v1. Served v1beta1 Gateway<br>requests receive the same class mutation for version compatibility.<br>ListenerSet parentRef mutation has its own explicit target and is unchanged.<br/>*Enum*: Ingress, Route, ListenerSet, HTTPRoute, Gateway, TLSRoute, GRPCRoute<br/> | false |
+
+
+### RuleStatus.spec[index].mutate[index].ingress.classes
+
+
+
+Classes assigns IngressClass and GatewayClass independently.
+
+
+| **Name** | **Type** | **Description** | **Required** |
+| :---- | :---- | :----------- | :-------- |
+| **gateway** | string | Gateway sets spec.gatewayClassName. | false |
+| **ingress** | string | Ingress sets spec.ingressClassName. | false |
 
 
 ### RuleStatus.spec[index].mutate[index].ingress.listenerSets
@@ -3908,6 +4125,32 @@ Attachment remains subject to the parent's allowedListeners configuration.
 | **group** | string | Group identifies the parent's API group. An explicit empty string selects<br>the core API group, following Gateway API reference semantics.<br/>*Default*: gateway.networking.k8s.io<br/> | false |
 | **kind** | string | Kind identifies the parent's kind.<br/>*Default*: Gateway<br/> | false |
 | **namespace** | string | Namespace identifies the parent's namespace. Omitted means the<br>ListenerSet's namespace; an explicit empty string is invalid. | false |
+
+
+### RuleStatus.spec[index].mutate[index].storage
+
+
+
+Storage configures class assignments for PersistentVolumeClaims and dynamic VolumeSnapshots.
+
+
+| **Name** | **Type** | **Description** | **Required** |
+| :---- | :---- | :----------- | :-------- |
+| **[classes](#rulestatusspecindexmutateindexstorageclasses)** | object | Classes assigns each storage class family independently. | false |
+
+
+### RuleStatus.spec[index].mutate[index].storage.classes
+
+
+
+Classes assigns each storage class family independently.
+
+
+| **Name** | **Type** | **Description** | **Required** |
+| :---- | :---- | :----------- | :-------- |
+| **attributes** | string | Attributes sets PVC volumeAttributesClassName. Class existence is left to Kubernetes. | false |
+| **snapshot** | string | Snapshot sets volumeSnapshotClassName on new dynamic snapshots. Pre-provisioned and group snapshots retain native behavior. | false |
+| **storage** | string | Storage sets PVC storageClassName. Native defaults already present count as set. Use replace to override them. | false |
 
 
 ### RuleStatus.spec[index].mutate[index].workloads
@@ -3942,7 +4185,7 @@ Classes configures the classes referenced by the Pod.
 
 | **Name** | **Type** | **Description** | **Required** |
 | :---- | :---- | :----------- | :-------- |
-| **priority** | string | Priority sets spec.priorityClassName on Pod creation, together with the<br>priority and preemptionPolicy of that PriorityClass. Merge fills an omitted<br>class; the cluster's global default class, which Kubernetes assigns before<br>admission, counts as omitted. The first applicable merge wins. Replace<br>always sets the class. The PriorityClass must exist; Capsule does not create<br>it. Omitted or null leaves the Pod unchanged. Tenant and Namespace templates<br>are supported; rendered names must satisfy native PriorityClass name<br>validation. Requires the pod target or omitted/empty targets. | false |
+| **priority** | string | Priority sets spec.priorityClassName on Pod creation, together with the<br>priority and preemptionPolicy of that PriorityClass. Merge fills an omitted<br>class. A global default assigned before admission counts as set.<br>The first applicable merge wins. Replace<br>always sets the class. The PriorityClass must exist; Capsule does not create<br>it. Omitted or null leaves the Pod unchanged. Tenant and Namespace templates<br>are supported; rendered names must satisfy native PriorityClass name<br>validation. Requires the pod target or omitted/empty targets. | false |
 | **runtime** | string | Runtime sets spec.runtimeClassName on Pod creation. Merge fills an omitted<br>class and preserves every class a Pod names: Kubernetes has no default<br>RuntimeClass, so an omitted class is unset. The first applicable merge<br>wins. Replace always sets the class. When the entries change the class of<br>a Pod, Capsule applies the overhead and the scheduling constraints of the<br>assigned RuntimeClass, as the API server does for the class a Pod names:<br>the class must exist, and a scheduling nodeSelector that conflicts with<br>the Pod rejects it. The constraints of the final class are restored when<br>a replace of nodeSelector or tolerations removes them, also when the<br>class itself did not change. Constraints the Pod already carries for a<br>class an entry replaces are residual: they are retained but not restored,<br>while a class replaced within the entries leaves nothing behind. The<br>conditions of a later entry see the overhead and the constraints of the<br>class assigned before them. Capsule does not create the RuntimeClass.<br>Omitted or null leaves the Pod unchanged. Tenant and Namespace templates<br>are supported; rendered names must satisfy native RuntimeClass name<br>validation. Requires the pod target or omitted/empty targets. | false |
 
 
@@ -4776,42 +5019,53 @@ Devices restricts DeviceClass references in ResourceClaims and ResourceClaimTemp
 
 | **Name** | **Type** | **Description** | **Required** |
 | :---- | :---- | :----------- | :-------- |
-| **[classes](#rulestatusstatusruleenforcedevicesclassesindex)** | []object | Classes matches DeviceClasses by name or existing class labels. Entries are<br>ORed; each requested class is evaluated independently in rule order.<br>An applicable allow list rejects unmatched classes. Audit never grants access.<br>Legacy Tenant.spec.deviceClasses restrictions remain an additional boundary. | false |
+| **[classes](#rulestatusstatusruleenforcedevicesclasses)** | object | Classes restricts device references independently of legacy Tenant restrictions. | false |
 
 
-### RuleStatus.status.rule.enforce.devices.classes[index]
-
-
-
-DeviceClassMatch ORs exact names, a name expression, and a label selector.
-At least one criterion is required by rule admission validation. As with
-placement expressions, this is checked outside CEL to bound schema cost.
-
-
-| **Name** | **Type** | **Description** | **Required** |
-| :---- | :---- | :----------- | :-------- |
-| **exact** | []string | Exact matches one of these class names. | false |
-| **exp** | string | Exp matches regular expression. | false |
-| **negate** | boolean | Negate inverts the match result. Omitted means false. | false |
-| **[selector](#rulestatusstatusruleenforcedevicesclassesindexselector)** | object | Selector matches labels on the DeviceClass, not the claim or namespace.<br>Omitted means no label criterion; explicit {} matches every existing class.<br>References must resolve when selectors participate in allow/deny enforcement. | false |
-
-
-### RuleStatus.status.rule.enforce.devices.classes[index].selector
+### RuleStatus.status.rule.enforce.devices.classes
 
 
 
-Selector matches labels on the DeviceClass, not the claim or namespace.
-Omitted means no label criterion; explicit {} matches every existing class.
-References must resolve when selectors participate in allow/deny enforcement.
+Classes restricts device references independently of legacy Tenant restrictions.
 
 
 | **Name** | **Type** | **Description** | **Required** |
 | :---- | :---- | :----------- | :-------- |
-| **[matchExpressions](#rulestatusstatusruleenforcedevicesclassesindexselectormatchexpressionsindex)** | []object | matchExpressions is a list of label selector requirements. The requirements are ANDed. | false |
+| **[device](#rulestatusstatusruleenforcedevicesclassesdeviceindex)** | []object | Device matches every requested DeviceClass, including firstAvailable alternatives. | false |
+
+
+### RuleStatus.status.rule.enforce.devices.classes.device[index]
+
+
+
+ClassMatch matches a referenced class by name or by the class object's labels.
+Entries and their name/selector criteria are ORed. At least one criterion is
+required. An omitted selector has no label criterion; an explicit {} selects
+every existing class. Native resource-specific reference semantics still apply.
+
+
+| **Name** | **Type** | **Description** | **Required** |
+| :---- | :---- | :----------- | :-------- |
+| **exact** | []string | Exact matches one of the provided class names. | false |
+| **exp** | string | Exp matches the class name by regular expression. | false |
+| **negate** | boolean | Negate inverts the combined exact/exp name match, independently of Selector.<br>It requires at least one name criterion. | false |
+| **[selector](#rulestatusstatusruleenforcedevicesclassesdeviceindexselector)** | object | Selector matches labels on the referenced class, not on its consumer. | false |
+
+
+### RuleStatus.status.rule.enforce.devices.classes.device[index].selector
+
+
+
+Selector matches labels on the referenced class, not on its consumer.
+
+
+| **Name** | **Type** | **Description** | **Required** |
+| :---- | :---- | :----------- | :-------- |
+| **[matchExpressions](#rulestatusstatusruleenforcedevicesclassesdeviceindexselectormatchexpressionsindex)** | []object | matchExpressions is a list of label selector requirements. The requirements are ANDed. | false |
 | **matchLabels** | map[string]string | matchLabels is a map of {key,value} pairs. A single {key,value} in the matchLabels<br>map is equivalent to an element of matchExpressions, whose key field is "key", the<br>operator is "In", and the values array contains only "value". The requirements are ANDed. | false |
 
 
-### RuleStatus.status.rule.enforce.devices.classes[index].selector.matchExpressions[index]
+### RuleStatus.status.rule.enforce.devices.classes.device[index].selector.matchExpressions[index]
 
 
 
@@ -4835,30 +5089,102 @@ Enforcement for Ingress and Gateway API resource hostnames.
 
 | **Name** | **Type** | **Description** | **Required** |
 | :---- | :---- | :----------- | :-------- |
-| **[classes](#rulestatusstatusruleenforceingressclassesindex)** | []object | Classes matches IngressClass or GatewayClass names and labels. Entries,<br>and the criteria within each entry, are ORed. Label selectors read the<br>referenced class, not the ingress or namespace. Exact and exp need no read.<br>Classless objects are rejected by applicable allow/deny class rules.<br>Legacy Tenant class restrictions remain an additional boundary. | false |
+| **[classes](#rulestatusstatusruleenforceingressclasses)** | object | Classes restricts IngressClass and GatewayClass independently of Types. | false |
 | **[hostnames](#rulestatusstatusruleenforceingresshostnamesindex)** | []object | Hostnames defines allowed, denied, or audited hostname expressions.<br>A resource targeted by an allow or deny rule must declare non-empty values<br>in all hostname fields. Audit-only rules record missing hostnames without<br>denying them. | false |
-| **types** | []enum | Types defines the resource kinds to which enforcement applies. Classes<br>apply to Ingress and Gateway; hostnames apply to every supported type.<br>Gateway targets gateway.networking.k8s.io/v1. Served v1beta1 Gateway<br>requests receive the same rules to prevent bypass through another version.<br/>*Enum*: Ingress, Route, ListenerSet, HTTPRoute, Gateway, TLSRoute, GRPCRoute<br/> | false |
+| **types** | []enum | Types defines the resource kinds to which hostname enforcement applies.<br>Gateway targets gateway.networking.k8s.io/v1. Served v1beta1 Gateway<br>requests receive the same rules to prevent bypass through another version.<br/>*Enum*: Ingress, Route, ListenerSet, HTTPRoute, Gateway, TLSRoute, GRPCRoute<br/> | false |
 
 
-### RuleStatus.status.rule.enforce.ingress.classes[index]
+### RuleStatus.status.rule.enforce.ingress.classes
 
 
 
-StorageClassMatch matches a class by name, or by the labels of the class
-object. Exact, exp and the label selector are ORed. The rule admission
-validator requires at least one of them. A class object that does not exist
-never matches the label selector.
+Classes restricts IngressClass and GatewayClass independently of Types.
 
 
 | **Name** | **Type** | **Description** | **Required** |
 | :---- | :---- | :----------- | :-------- |
-| **exact** | []string | Exact matches one of the provided class names exactly. | false |
+| **[gateway](#rulestatusstatusruleenforceingressclassesgatewayindex)** | []object | Gateway matches GatewayClass references. | false |
+| **[ingress](#rulestatusstatusruleenforceingressclassesingressindex)** | []object | Ingress matches IngressClass references, including the legacy annotation. | false |
+
+
+### RuleStatus.status.rule.enforce.ingress.classes.gateway[index]
+
+
+
+ClassMatch matches a referenced class by name or by the class object's labels.
+Entries and their name/selector criteria are ORed. At least one criterion is
+required. An omitted selector has no label criterion; an explicit {} selects
+every existing class. Native resource-specific reference semantics still apply.
+
+
+| **Name** | **Type** | **Description** | **Required** |
+| :---- | :---- | :----------- | :-------- |
+| **exact** | []string | Exact matches one of the provided class names. | false |
 | **exp** | string | Exp matches the class name by regular expression. | false |
-| **[matchExpressions](#rulestatusstatusruleenforceingressclassesindexmatchexpressionsindex)** | []object | matchExpressions is a list of label selector requirements. The requirements are ANDed. | false |
+| **negate** | boolean | Negate inverts the combined exact/exp name match, independently of Selector.<br>It requires at least one name criterion. | false |
+| **[selector](#rulestatusstatusruleenforceingressclassesgatewayindexselector)** | object | Selector matches labels on the referenced class, not on its consumer. | false |
+
+
+### RuleStatus.status.rule.enforce.ingress.classes.gateway[index].selector
+
+
+
+Selector matches labels on the referenced class, not on its consumer.
+
+
+| **Name** | **Type** | **Description** | **Required** |
+| :---- | :---- | :----------- | :-------- |
+| **[matchExpressions](#rulestatusstatusruleenforceingressclassesgatewayindexselectormatchexpressionsindex)** | []object | matchExpressions is a list of label selector requirements. The requirements are ANDed. | false |
 | **matchLabels** | map[string]string | matchLabels is a map of {key,value} pairs. A single {key,value} in the matchLabels<br>map is equivalent to an element of matchExpressions, whose key field is "key", the<br>operator is "In", and the values array contains only "value". The requirements are ANDed. | false |
 
 
-### RuleStatus.status.rule.enforce.ingress.classes[index].matchExpressions[index]
+### RuleStatus.status.rule.enforce.ingress.classes.gateway[index].selector.matchExpressions[index]
+
+
+
+A label selector requirement is a selector that contains values, a key, and an operator that
+relates the key and values.
+
+
+| **Name** | **Type** | **Description** | **Required** |
+| :---- | :---- | :----------- | :-------- |
+| **key** | string | key is the label key that the selector applies to. | true |
+| **operator** | string | operator represents a key's relationship to a set of values.<br>Valid operators are In, NotIn, Exists and DoesNotExist. | true |
+| **values** | []string | values is an array of string values. If the operator is In or NotIn,<br>the values array must be non-empty. If the operator is Exists or DoesNotExist,<br>the values array must be empty. This array is replaced during a strategic<br>merge patch. | false |
+
+
+### RuleStatus.status.rule.enforce.ingress.classes.ingress[index]
+
+
+
+ClassMatch matches a referenced class by name or by the class object's labels.
+Entries and their name/selector criteria are ORed. At least one criterion is
+required. An omitted selector has no label criterion; an explicit {} selects
+every existing class. Native resource-specific reference semantics still apply.
+
+
+| **Name** | **Type** | **Description** | **Required** |
+| :---- | :---- | :----------- | :-------- |
+| **exact** | []string | Exact matches one of the provided class names. | false |
+| **exp** | string | Exp matches the class name by regular expression. | false |
+| **negate** | boolean | Negate inverts the combined exact/exp name match, independently of Selector.<br>It requires at least one name criterion. | false |
+| **[selector](#rulestatusstatusruleenforceingressclassesingressindexselector)** | object | Selector matches labels on the referenced class, not on its consumer. | false |
+
+
+### RuleStatus.status.rule.enforce.ingress.classes.ingress[index].selector
+
+
+
+Selector matches labels on the referenced class, not on its consumer.
+
+
+| **Name** | **Type** | **Description** | **Required** |
+| :---- | :---- | :----------- | :-------- |
+| **[matchExpressions](#rulestatusstatusruleenforceingressclassesingressindexselectormatchexpressionsindex)** | []object | matchExpressions is a list of label selector requirements. The requirements are ANDed. | false |
+| **matchLabels** | map[string]string | matchLabels is a map of {key,value} pairs. A single {key,value} in the matchLabels<br>map is equivalent to an element of matchExpressions, whose key field is "key", the<br>operator is "In", and the values array contains only "value". The requirements are ANDed. | false |
+
+
+### RuleStatus.status.rule.enforce.ingress.classes.ingress[index].selector.matchExpressions[index]
 
 
 
@@ -5116,31 +5442,56 @@ and the classes storage objects may reference.
 
 | **Name** | **Type** | **Description** | **Required** |
 | :---- | :---- | :----------- | :-------- |
-| **[attributeClasses](#rulestatusstatusruleenforcestorageattributeclassesindex)** | []object | AttributeClasses matches PersistentVolumeClaim<br>spec.volumeAttributesClassName. Entries are ORed. Targets don't apply. A<br>claim without a class is not matched, since Kubernetes then applies none.<br>Updates are only matched when they change the class to one other than<br>status.currentVolumeAttributesClassName: restoring the applied class<br>cancels a modification. | false |
-| **[classes](#rulestatusstatusruleenforcestorageclassesindex)** | []object | Classes matches the class referenced by each targeted object. Entries are<br>ORed. An allow or deny rule requires the targeted object to name a class<br>whenever the class would otherwise be defaulted after admission. Without<br>targets, classes apply to every supported kind. | false |
-| **targets** | []enum | Targets selects the kinds whose class reference is matched against classes.<br>volumesnapshot matches VolumeSnapshot spec.volumeSnapshotClassName.<br>Omitted targets select every supported kind. Requires classes.<br/>*Enum*: volumesnapshot<br/> | false |
-| **[volumes](#rulestatusstatusruleenforcestoragevolumesindex)** | []object | Volumes matches additional PersistentVolumes. Entries are ORed. Conditions<br>on the enclosing enforcement rule must also match. The last matching<br>allow/deny decides the exception; audit never grants access. | false |
+| **[classes](#rulestatusstatusruleenforcestorageclasses)** | object | Classes restricts each storage class family independently. | false |
+| **[volumes](#rulestatusstatusruleenforcestoragevolumesindex)** | []object | Volumes matches additional unlabeled PVs. Tenant ownership remains an independent boundary. | false |
 
 
-### RuleStatus.status.rule.enforce.storage.attributeClasses[index]
+### RuleStatus.status.rule.enforce.storage.classes
 
 
 
-StorageClassMatch matches a class by name, or by the labels of the class
-object. Exact, exp and the label selector are ORed. The rule admission
-validator requires at least one of them. A class object that does not exist
-never matches the label selector.
+Classes restricts each storage class family independently.
 
 
 | **Name** | **Type** | **Description** | **Required** |
 | :---- | :---- | :----------- | :-------- |
-| **exact** | []string | Exact matches one of the provided class names exactly. | false |
+| **[attributes](#rulestatusstatusruleenforcestorageclassesattributesindex)** | []object | Attributes matches PVC volumeAttributesClassName, including claim templates. Unset and empty names are not matched. Restoring the applied class cancels a modification. | false |
+| **[snapshot](#rulestatusstatusruleenforcestorageclassessnapshotindex)** | []object | Snapshot matches VolumeSnapshot volumeSnapshotClassName. Pre-provisioned snapshots retain native behavior; dynamic snapshots must settle their class when enforcement cannot safely defer to the snapshot-controller. | false |
+| **[storage](#rulestatusstatusruleenforcestorageclassesstorageindex)** | []object | Storage matches PVC storageClassName, including embedded claim templates. Explicit empty names opt out of provisioning. Enforcing rules reject unresolved omitted names so later defaulting cannot bypass request audiences. | false |
+
+
+### RuleStatus.status.rule.enforce.storage.classes.attributes[index]
+
+
+
+ClassMatch matches a referenced class by name or by the class object's labels.
+Entries and their name/selector criteria are ORed. At least one criterion is
+required. An omitted selector has no label criterion; an explicit {} selects
+every existing class. Native resource-specific reference semantics still apply.
+
+
+| **Name** | **Type** | **Description** | **Required** |
+| :---- | :---- | :----------- | :-------- |
+| **exact** | []string | Exact matches one of the provided class names. | false |
 | **exp** | string | Exp matches the class name by regular expression. | false |
-| **[matchExpressions](#rulestatusstatusruleenforcestorageattributeclassesindexmatchexpressionsindex)** | []object | matchExpressions is a list of label selector requirements. The requirements are ANDed. | false |
+| **negate** | boolean | Negate inverts the combined exact/exp name match, independently of Selector.<br>It requires at least one name criterion. | false |
+| **[selector](#rulestatusstatusruleenforcestorageclassesattributesindexselector)** | object | Selector matches labels on the referenced class, not on its consumer. | false |
+
+
+### RuleStatus.status.rule.enforce.storage.classes.attributes[index].selector
+
+
+
+Selector matches labels on the referenced class, not on its consumer.
+
+
+| **Name** | **Type** | **Description** | **Required** |
+| :---- | :---- | :----------- | :-------- |
+| **[matchExpressions](#rulestatusstatusruleenforcestorageclassesattributesindexselectormatchexpressionsindex)** | []object | matchExpressions is a list of label selector requirements. The requirements are ANDed. | false |
 | **matchLabels** | map[string]string | matchLabels is a map of {key,value} pairs. A single {key,value} in the matchLabels<br>map is equivalent to an element of matchExpressions, whose key field is "key", the<br>operator is "In", and the values array contains only "value". The requirements are ANDed. | false |
 
 
-### RuleStatus.status.rule.enforce.storage.attributeClasses[index].matchExpressions[index]
+### RuleStatus.status.rule.enforce.storage.classes.attributes[index].selector.matchExpressions[index]
 
 
 
@@ -5155,25 +5506,84 @@ relates the key and values.
 | **values** | []string | values is an array of string values. If the operator is In or NotIn,<br>the values array must be non-empty. If the operator is Exists or DoesNotExist,<br>the values array must be empty. This array is replaced during a strategic<br>merge patch. | false |
 
 
-### RuleStatus.status.rule.enforce.storage.classes[index]
+### RuleStatus.status.rule.enforce.storage.classes.snapshot[index]
 
 
 
-StorageClassMatch matches a class by name, or by the labels of the class
-object. Exact, exp and the label selector are ORed. The rule admission
-validator requires at least one of them. A class object that does not exist
-never matches the label selector.
+ClassMatch matches a referenced class by name or by the class object's labels.
+Entries and their name/selector criteria are ORed. At least one criterion is
+required. An omitted selector has no label criterion; an explicit {} selects
+every existing class. Native resource-specific reference semantics still apply.
 
 
 | **Name** | **Type** | **Description** | **Required** |
 | :---- | :---- | :----------- | :-------- |
-| **exact** | []string | Exact matches one of the provided class names exactly. | false |
+| **exact** | []string | Exact matches one of the provided class names. | false |
 | **exp** | string | Exp matches the class name by regular expression. | false |
-| **[matchExpressions](#rulestatusstatusruleenforcestorageclassesindexmatchexpressionsindex)** | []object | matchExpressions is a list of label selector requirements. The requirements are ANDed. | false |
+| **negate** | boolean | Negate inverts the combined exact/exp name match, independently of Selector.<br>It requires at least one name criterion. | false |
+| **[selector](#rulestatusstatusruleenforcestorageclassessnapshotindexselector)** | object | Selector matches labels on the referenced class, not on its consumer. | false |
+
+
+### RuleStatus.status.rule.enforce.storage.classes.snapshot[index].selector
+
+
+
+Selector matches labels on the referenced class, not on its consumer.
+
+
+| **Name** | **Type** | **Description** | **Required** |
+| :---- | :---- | :----------- | :-------- |
+| **[matchExpressions](#rulestatusstatusruleenforcestorageclassessnapshotindexselectormatchexpressionsindex)** | []object | matchExpressions is a list of label selector requirements. The requirements are ANDed. | false |
 | **matchLabels** | map[string]string | matchLabels is a map of {key,value} pairs. A single {key,value} in the matchLabels<br>map is equivalent to an element of matchExpressions, whose key field is "key", the<br>operator is "In", and the values array contains only "value". The requirements are ANDed. | false |
 
 
-### RuleStatus.status.rule.enforce.storage.classes[index].matchExpressions[index]
+### RuleStatus.status.rule.enforce.storage.classes.snapshot[index].selector.matchExpressions[index]
+
+
+
+A label selector requirement is a selector that contains values, a key, and an operator that
+relates the key and values.
+
+
+| **Name** | **Type** | **Description** | **Required** |
+| :---- | :---- | :----------- | :-------- |
+| **key** | string | key is the label key that the selector applies to. | true |
+| **operator** | string | operator represents a key's relationship to a set of values.<br>Valid operators are In, NotIn, Exists and DoesNotExist. | true |
+| **values** | []string | values is an array of string values. If the operator is In or NotIn,<br>the values array must be non-empty. If the operator is Exists or DoesNotExist,<br>the values array must be empty. This array is replaced during a strategic<br>merge patch. | false |
+
+
+### RuleStatus.status.rule.enforce.storage.classes.storage[index]
+
+
+
+ClassMatch matches a referenced class by name or by the class object's labels.
+Entries and their name/selector criteria are ORed. At least one criterion is
+required. An omitted selector has no label criterion; an explicit {} selects
+every existing class. Native resource-specific reference semantics still apply.
+
+
+| **Name** | **Type** | **Description** | **Required** |
+| :---- | :---- | :----------- | :-------- |
+| **exact** | []string | Exact matches one of the provided class names. | false |
+| **exp** | string | Exp matches the class name by regular expression. | false |
+| **negate** | boolean | Negate inverts the combined exact/exp name match, independently of Selector.<br>It requires at least one name criterion. | false |
+| **[selector](#rulestatusstatusruleenforcestorageclassesstorageindexselector)** | object | Selector matches labels on the referenced class, not on its consumer. | false |
+
+
+### RuleStatus.status.rule.enforce.storage.classes.storage[index].selector
+
+
+
+Selector matches labels on the referenced class, not on its consumer.
+
+
+| **Name** | **Type** | **Description** | **Required** |
+| :---- | :---- | :----------- | :-------- |
+| **[matchExpressions](#rulestatusstatusruleenforcestorageclassesstorageindexselectormatchexpressionsindex)** | []object | matchExpressions is a list of label selector requirements. The requirements are ANDed. | false |
+| **matchLabels** | map[string]string | matchLabels is a map of {key,value} pairs. A single {key,value} in the matchLabels<br>map is equivalent to an element of matchExpressions, whose key field is "key", the<br>operator is "In", and the values array contains only "value". The requirements are ANDed. | false |
+
+
+### RuleStatus.status.rule.enforce.storage.classes.storage[index].selector.matchExpressions[index]
 
 
 
@@ -5197,7 +5607,7 @@ PersistentVolumeMatch matches labels on the referenced PersistentVolume.
 
 | **Name** | **Type** | **Description** | **Required** |
 | :---- | :---- | :----------- | :-------- |
-| **[selector](#rulestatusstatusruleenforcestoragevolumesindexselector)** | object | Selector matches existing PV labels, independently of PVC.spec.selector.<br>An explicit empty selector matches all PVs. Capsule's tenant ownership<br>label cannot be overridden by a selector or an allow decision. | true |
+| **[selector](#rulestatusstatusruleenforcestoragevolumesindexselector)** | object | Selector matches existing PV labels. An explicit {} matches all PVs.<br>Capsule tenant ownership cannot be overridden by a selector or allow decision. | true |
 | **name** | string | Name identifies this match in admission and audit messages. | false |
 
 
@@ -5205,9 +5615,8 @@ PersistentVolumeMatch matches labels on the referenced PersistentVolume.
 
 
 
-Selector matches existing PV labels, independently of PVC.spec.selector.
-An explicit empty selector matches all PVs. Capsule's tenant ownership
-label cannot be overridden by a selector or an allow decision.
+Selector matches existing PV labels. An explicit {} matches all PVs.
+Capsule tenant ownership cannot be overridden by a selector or allow decision.
 
 
 | **Name** | **Type** | **Description** | **Required** |
@@ -5268,21 +5677,34 @@ Classes matches the classes referenced by Pods.
 
 
 
-StorageClassMatch matches a class by name, or by the labels of the class
-object. Exact, exp and the label selector are ORed. The rule admission
-validator requires at least one of them. A class object that does not exist
-never matches the label selector.
+ClassMatch matches a referenced class by name or by the class object's labels.
+Entries and their name/selector criteria are ORed. At least one criterion is
+required. An omitted selector has no label criterion; an explicit {} selects
+every existing class. Native resource-specific reference semantics still apply.
 
 
 | **Name** | **Type** | **Description** | **Required** |
 | :---- | :---- | :----------- | :-------- |
-| **exact** | []string | Exact matches one of the provided class names exactly. | false |
+| **exact** | []string | Exact matches one of the provided class names. | false |
 | **exp** | string | Exp matches the class name by regular expression. | false |
-| **[matchExpressions](#rulestatusstatusruleenforceworkloadsclassespriorityindexmatchexpressionsindex)** | []object | matchExpressions is a list of label selector requirements. The requirements are ANDed. | false |
+| **negate** | boolean | Negate inverts the combined exact/exp name match, independently of Selector.<br>It requires at least one name criterion. | false |
+| **[selector](#rulestatusstatusruleenforceworkloadsclassespriorityindexselector)** | object | Selector matches labels on the referenced class, not on its consumer. | false |
+
+
+### RuleStatus.status.rule.enforce.workloads.classes.priority[index].selector
+
+
+
+Selector matches labels on the referenced class, not on its consumer.
+
+
+| **Name** | **Type** | **Description** | **Required** |
+| :---- | :---- | :----------- | :-------- |
+| **[matchExpressions](#rulestatusstatusruleenforceworkloadsclassespriorityindexselectormatchexpressionsindex)** | []object | matchExpressions is a list of label selector requirements. The requirements are ANDed. | false |
 | **matchLabels** | map[string]string | matchLabels is a map of {key,value} pairs. A single {key,value} in the matchLabels<br>map is equivalent to an element of matchExpressions, whose key field is "key", the<br>operator is "In", and the values array contains only "value". The requirements are ANDed. | false |
 
 
-### RuleStatus.status.rule.enforce.workloads.classes.priority[index].matchExpressions[index]
+### RuleStatus.status.rule.enforce.workloads.classes.priority[index].selector.matchExpressions[index]
 
 
 
@@ -5301,21 +5723,34 @@ relates the key and values.
 
 
 
-StorageClassMatch matches a class by name, or by the labels of the class
-object. Exact, exp and the label selector are ORed. The rule admission
-validator requires at least one of them. A class object that does not exist
-never matches the label selector.
+ClassMatch matches a referenced class by name or by the class object's labels.
+Entries and their name/selector criteria are ORed. At least one criterion is
+required. An omitted selector has no label criterion; an explicit {} selects
+every existing class. Native resource-specific reference semantics still apply.
 
 
 | **Name** | **Type** | **Description** | **Required** |
 | :---- | :---- | :----------- | :-------- |
-| **exact** | []string | Exact matches one of the provided class names exactly. | false |
+| **exact** | []string | Exact matches one of the provided class names. | false |
 | **exp** | string | Exp matches the class name by regular expression. | false |
-| **[matchExpressions](#rulestatusstatusruleenforceworkloadsclassesruntimeindexmatchexpressionsindex)** | []object | matchExpressions is a list of label selector requirements. The requirements are ANDed. | false |
+| **negate** | boolean | Negate inverts the combined exact/exp name match, independently of Selector.<br>It requires at least one name criterion. | false |
+| **[selector](#rulestatusstatusruleenforceworkloadsclassesruntimeindexselector)** | object | Selector matches labels on the referenced class, not on its consumer. | false |
+
+
+### RuleStatus.status.rule.enforce.workloads.classes.runtime[index].selector
+
+
+
+Selector matches labels on the referenced class, not on its consumer.
+
+
+| **Name** | **Type** | **Description** | **Required** |
+| :---- | :---- | :----------- | :-------- |
+| **[matchExpressions](#rulestatusstatusruleenforceworkloadsclassesruntimeindexselectormatchexpressionsindex)** | []object | matchExpressions is a list of label selector requirements. The requirements are ANDed. | false |
 | **matchLabels** | map[string]string | matchLabels is a map of {key,value} pairs. A single {key,value} in the matchLabels<br>map is equivalent to an element of matchExpressions, whose key field is "key", the<br>operator is "In", and the values array contains only "value". The requirements are ANDed. | false |
 
 
-### RuleStatus.status.rule.enforce.workloads.classes.runtime[index].matchExpressions[index]
+### RuleStatus.status.rule.enforce.workloads.classes.runtime[index].selector.matchExpressions[index]
 
 
 
@@ -6090,10 +6525,11 @@ Mutated values remain subject to all applicable enforcement rules.
 
 | **Name** | **Type** | **Description** | **Required** |
 | :---- | :---- | :----------- | :-------- |
-| **action** | enum | Action chooses how explicitly supplied properties are applied.<br>Merge fills an empty schedulerName, an omitted priority or runtime class and absent security profiles, sets hostUsers, readOnlyRootFilesystem, registries.imagePullPolicy,<br>and map keys, adds missing imagePullSecrets by name, upserts lists, and conjoins required affinity.<br>Replace replaces each supplied property in full: scheduler, classes.priority, classes.runtime, hostUsers, readOnlyRootFilesystem, registries.imagePullPolicy, nodeSelector,<br>registries.imagePullSecrets, tolerations, topologySpreadConstraints, affinity, or security profiles. Omitted properties are<br>retained. Supplying affinity replaces all its branches, including omitted ones.<br>ListenerSet parent references are atomic: merge fills an absent or null<br>reference, while replace replaces the entire supplied reference.<br>DeviceClass defaults support merge only, preserving every explicit class name.<br/>*Enum*: merge, replace<br/>*Default*: merge<br/> | false |
+| **action** | enum | Action chooses how explicitly supplied properties are applied.<br>Merge fills an empty schedulerName, omitted class references and absent security profiles, sets hostUsers, readOnlyRootFilesystem, registries.imagePullPolicy,<br>and map keys, adds missing imagePullSecrets by name, upserts lists, and conjoins required affinity.<br>Replace replaces each supplied property in full: scheduler, classes.priority, classes.runtime, storage.classes, hostUsers, readOnlyRootFilesystem, registries.imagePullPolicy, nodeSelector,<br>registries.imagePullSecrets, tolerations, topologySpreadConstraints, affinity, or security profiles. Omitted properties are<br>retained. Supplying affinity replaces all its branches, including omitted ones.<br>ListenerSet parent references are atomic: merge fills an absent or null<br>reference, while replace replaces the entire supplied reference.<br>DeviceClass defaults support merge only, preserving every explicit class name.<br/>*Enum*: merge, replace<br/>*Default*: merge<br/> | false |
 | **[conditions](#rulestatusstatusrulemutateindexconditionsindex)** | []object | Conditions gate this entire mutation entry and inspect the object after<br>preceding mutations. All conditions must be true; empty means apply. | false |
 | **[devices](#rulestatusstatusrulemutateindexdevices)** | object | Devices configures default DeviceClass references for DRA claims and templates. | false |
 | **[ingress](#rulestatusstatusrulemutateindexingress)** | object | Ingress configures Kubernetes ingress and Gateway API resource mutations. | false |
+| **[storage](#rulestatusstatusrulemutateindexstorage)** | object | Storage configures class assignments for PersistentVolumeClaims and dynamic VolumeSnapshots. | false |
 | **[workloads](#rulestatusstatusrulemutateindexworkloads)** | object | WorkloadMutation contains typed native Pod values. Empty maps/lists are<br>preserved so replace can clear a property; nil means the property is omitted.<br>It applies on Pod creation. Security.ReadOnlyRootFilesystem and<br>Registries.ImagePullPolicy also apply to newly added ephemeral containers on<br>subresource updates. Existing containers are never reconciled.<br>On merge, later entries override hostUsers, readOnlyRootFilesystem, registries.imagePullPolicy, matching map keys,<br>tolerations and spread constraints.<br>On merge, required affinity restrictions from applicable entries are ANDed. | false |
 
 
@@ -6122,7 +6558,19 @@ Devices configures default DeviceClass references for DRA claims and templates.
 
 | **Name** | **Type** | **Description** | **Required** |
 | :---- | :---- | :----------- | :-------- |
-| **class** | string | Class fills an omitted, null, or empty deviceClassName in each existing<br>exactly request and firstAvailable alternative. Explicit names and request<br>structure are preserved. The first applicable default wins. Supports merge<br>only; replace is rejected to preserve scheduler-selected allocations.<br>Omitted or null supplies no default. Tenant and Namespace templates are<br>supported; rendered names must satisfy native DeviceClass name validation. | false |
+| **[classes](#rulestatusstatusrulemutateindexdevicesclasses)** | object | Classes supplies defaults without replacing explicit class names. | false |
+
+
+### RuleStatus.status.rule.mutate[index].devices.classes
+
+
+
+Classes supplies defaults without replacing explicit class names.
+
+
+| **Name** | **Type** | **Description** | **Required** |
+| :---- | :---- | :----------- | :-------- |
+| **device** | string | Device fills an omitted, null or empty deviceClassName. The first applicable default wins. | false |
 
 
 ### RuleStatus.status.rule.mutate[index].ingress
@@ -6134,9 +6582,21 @@ Ingress configures Kubernetes ingress and Gateway API resource mutations.
 
 | **Name** | **Type** | **Description** | **Required** |
 | :---- | :---- | :----------- | :-------- |
-| **class** | string | Class sets the targeted Ingress or Gateway class on CREATE and UPDATE.<br>Merge fills an absent or empty class, preserving explicit field/annotation<br>values. Replace sets the class and keeps an existing ingress annotation in<br>sync. Rule changes do not reconcile existing objects. Templates are allowed;<br>rendered values must be valid DNS subdomains. Omitted leaves it unchanged. | false |
+| **[classes](#rulestatusstatusrulemutateindexingressclasses)** | object | Classes assigns IngressClass and GatewayClass independently. | false |
 | **[listenerSets](#rulestatusstatusrulemutateindexingresslistenersets)** | object | ListenerSets configures gateway.networking.k8s.io/v1 ListenerSets. | false |
-| **types** | []enum | Types selects the kinds whose class is set. Required when class is supplied.<br>Gateway targets gateway.networking.k8s.io/v1. Served v1beta1 Gateway<br>requests receive the same class mutation for version compatibility.<br>ListenerSet parentRef mutation has its own explicit target and is unchanged.<br/>*Enum*: Ingress, Route, ListenerSet, HTTPRoute, Gateway, TLSRoute, GRPCRoute<br/> | false |
+
+
+### RuleStatus.status.rule.mutate[index].ingress.classes
+
+
+
+Classes assigns IngressClass and GatewayClass independently.
+
+
+| **Name** | **Type** | **Description** | **Required** |
+| :---- | :---- | :----------- | :-------- |
+| **gateway** | string | Gateway sets spec.gatewayClassName. | false |
+| **ingress** | string | Ingress sets spec.ingressClassName. | false |
 
 
 ### RuleStatus.status.rule.mutate[index].ingress.listenerSets
@@ -6168,6 +6628,32 @@ Attachment remains subject to the parent's allowedListeners configuration.
 | **group** | string | Group identifies the parent's API group. An explicit empty string selects<br>the core API group, following Gateway API reference semantics.<br/>*Default*: gateway.networking.k8s.io<br/> | false |
 | **kind** | string | Kind identifies the parent's kind.<br/>*Default*: Gateway<br/> | false |
 | **namespace** | string | Namespace identifies the parent's namespace. Omitted means the<br>ListenerSet's namespace; an explicit empty string is invalid. | false |
+
+
+### RuleStatus.status.rule.mutate[index].storage
+
+
+
+Storage configures class assignments for PersistentVolumeClaims and dynamic VolumeSnapshots.
+
+
+| **Name** | **Type** | **Description** | **Required** |
+| :---- | :---- | :----------- | :-------- |
+| **[classes](#rulestatusstatusrulemutateindexstorageclasses)** | object | Classes assigns each storage class family independently. | false |
+
+
+### RuleStatus.status.rule.mutate[index].storage.classes
+
+
+
+Classes assigns each storage class family independently.
+
+
+| **Name** | **Type** | **Description** | **Required** |
+| :---- | :---- | :----------- | :-------- |
+| **attributes** | string | Attributes sets PVC volumeAttributesClassName. Class existence is left to Kubernetes. | false |
+| **snapshot** | string | Snapshot sets volumeSnapshotClassName on new dynamic snapshots. Pre-provisioned and group snapshots retain native behavior. | false |
+| **storage** | string | Storage sets PVC storageClassName. Native defaults already present count as set. Use replace to override them. | false |
 
 
 ### RuleStatus.status.rule.mutate[index].workloads
@@ -6202,7 +6688,7 @@ Classes configures the classes referenced by the Pod.
 
 | **Name** | **Type** | **Description** | **Required** |
 | :---- | :---- | :----------- | :-------- |
-| **priority** | string | Priority sets spec.priorityClassName on Pod creation, together with the<br>priority and preemptionPolicy of that PriorityClass. Merge fills an omitted<br>class; the cluster's global default class, which Kubernetes assigns before<br>admission, counts as omitted. The first applicable merge wins. Replace<br>always sets the class. The PriorityClass must exist; Capsule does not create<br>it. Omitted or null leaves the Pod unchanged. Tenant and Namespace templates<br>are supported; rendered names must satisfy native PriorityClass name<br>validation. Requires the pod target or omitted/empty targets. | false |
+| **priority** | string | Priority sets spec.priorityClassName on Pod creation, together with the<br>priority and preemptionPolicy of that PriorityClass. Merge fills an omitted<br>class. A global default assigned before admission counts as set.<br>The first applicable merge wins. Replace<br>always sets the class. The PriorityClass must exist; Capsule does not create<br>it. Omitted or null leaves the Pod unchanged. Tenant and Namespace templates<br>are supported; rendered names must satisfy native PriorityClass name<br>validation. Requires the pod target or omitted/empty targets. | false |
 | **runtime** | string | Runtime sets spec.runtimeClassName on Pod creation. Merge fills an omitted<br>class and preserves every class a Pod names: Kubernetes has no default<br>RuntimeClass, so an omitted class is unset. The first applicable merge<br>wins. Replace always sets the class. When the entries change the class of<br>a Pod, Capsule applies the overhead and the scheduling constraints of the<br>assigned RuntimeClass, as the API server does for the class a Pod names:<br>the class must exist, and a scheduling nodeSelector that conflicts with<br>the Pod rejects it. The constraints of the final class are restored when<br>a replace of nodeSelector or tolerations removes them, also when the<br>class itself did not change. Constraints the Pod already carries for a<br>class an entry replaces are residual: they are retained but not restored,<br>while a class replaced within the entries leaves nothing behind. The<br>conditions of a later entry see the overhead and the constraints of the<br>class assigned before them. Capsule does not create the RuntimeClass.<br>Omitted or null leaves the Pod unchanged. Tenant and Namespace templates<br>are supported; rendered names must satisfy native RuntimeClass name<br>validation. Requires the pod target or omitted/empty targets. | false |
 
 
@@ -7003,42 +7489,53 @@ Devices restricts DeviceClass references in ResourceClaims and ResourceClaimTemp
 
 | **Name** | **Type** | **Description** | **Required** |
 | :---- | :---- | :----------- | :-------- |
-| **[classes](#rulestatusstatusrulesindexenforcedevicesclassesindex)** | []object | Classes matches DeviceClasses by name or existing class labels. Entries are<br>ORed; each requested class is evaluated independently in rule order.<br>An applicable allow list rejects unmatched classes. Audit never grants access.<br>Legacy Tenant.spec.deviceClasses restrictions remain an additional boundary. | false |
+| **[classes](#rulestatusstatusrulesindexenforcedevicesclasses)** | object | Classes restricts device references independently of legacy Tenant restrictions. | false |
 
 
-### RuleStatus.status.rules[index].enforce.devices.classes[index]
-
-
-
-DeviceClassMatch ORs exact names, a name expression, and a label selector.
-At least one criterion is required by rule admission validation. As with
-placement expressions, this is checked outside CEL to bound schema cost.
-
-
-| **Name** | **Type** | **Description** | **Required** |
-| :---- | :---- | :----------- | :-------- |
-| **exact** | []string | Exact matches one of these class names. | false |
-| **exp** | string | Exp matches regular expression. | false |
-| **negate** | boolean | Negate inverts the match result. Omitted means false. | false |
-| **[selector](#rulestatusstatusrulesindexenforcedevicesclassesindexselector)** | object | Selector matches labels on the DeviceClass, not the claim or namespace.<br>Omitted means no label criterion; explicit {} matches every existing class.<br>References must resolve when selectors participate in allow/deny enforcement. | false |
-
-
-### RuleStatus.status.rules[index].enforce.devices.classes[index].selector
+### RuleStatus.status.rules[index].enforce.devices.classes
 
 
 
-Selector matches labels on the DeviceClass, not the claim or namespace.
-Omitted means no label criterion; explicit {} matches every existing class.
-References must resolve when selectors participate in allow/deny enforcement.
+Classes restricts device references independently of legacy Tenant restrictions.
 
 
 | **Name** | **Type** | **Description** | **Required** |
 | :---- | :---- | :----------- | :-------- |
-| **[matchExpressions](#rulestatusstatusrulesindexenforcedevicesclassesindexselectormatchexpressionsindex)** | []object | matchExpressions is a list of label selector requirements. The requirements are ANDed. | false |
+| **[device](#rulestatusstatusrulesindexenforcedevicesclassesdeviceindex)** | []object | Device matches every requested DeviceClass, including firstAvailable alternatives. | false |
+
+
+### RuleStatus.status.rules[index].enforce.devices.classes.device[index]
+
+
+
+ClassMatch matches a referenced class by name or by the class object's labels.
+Entries and their name/selector criteria are ORed. At least one criterion is
+required. An omitted selector has no label criterion; an explicit {} selects
+every existing class. Native resource-specific reference semantics still apply.
+
+
+| **Name** | **Type** | **Description** | **Required** |
+| :---- | :---- | :----------- | :-------- |
+| **exact** | []string | Exact matches one of the provided class names. | false |
+| **exp** | string | Exp matches the class name by regular expression. | false |
+| **negate** | boolean | Negate inverts the combined exact/exp name match, independently of Selector.<br>It requires at least one name criterion. | false |
+| **[selector](#rulestatusstatusrulesindexenforcedevicesclassesdeviceindexselector)** | object | Selector matches labels on the referenced class, not on its consumer. | false |
+
+
+### RuleStatus.status.rules[index].enforce.devices.classes.device[index].selector
+
+
+
+Selector matches labels on the referenced class, not on its consumer.
+
+
+| **Name** | **Type** | **Description** | **Required** |
+| :---- | :---- | :----------- | :-------- |
+| **[matchExpressions](#rulestatusstatusrulesindexenforcedevicesclassesdeviceindexselectormatchexpressionsindex)** | []object | matchExpressions is a list of label selector requirements. The requirements are ANDed. | false |
 | **matchLabels** | map[string]string | matchLabels is a map of {key,value} pairs. A single {key,value} in the matchLabels<br>map is equivalent to an element of matchExpressions, whose key field is "key", the<br>operator is "In", and the values array contains only "value". The requirements are ANDed. | false |
 
 
-### RuleStatus.status.rules[index].enforce.devices.classes[index].selector.matchExpressions[index]
+### RuleStatus.status.rules[index].enforce.devices.classes.device[index].selector.matchExpressions[index]
 
 
 
@@ -7062,30 +7559,102 @@ Enforcement for Ingress and Gateway API resource hostnames.
 
 | **Name** | **Type** | **Description** | **Required** |
 | :---- | :---- | :----------- | :-------- |
-| **[classes](#rulestatusstatusrulesindexenforceingressclassesindex)** | []object | Classes matches IngressClass or GatewayClass names and labels. Entries,<br>and the criteria within each entry, are ORed. Label selectors read the<br>referenced class, not the ingress or namespace. Exact and exp need no read.<br>Classless objects are rejected by applicable allow/deny class rules.<br>Legacy Tenant class restrictions remain an additional boundary. | false |
+| **[classes](#rulestatusstatusrulesindexenforceingressclasses)** | object | Classes restricts IngressClass and GatewayClass independently of Types. | false |
 | **[hostnames](#rulestatusstatusrulesindexenforceingresshostnamesindex)** | []object | Hostnames defines allowed, denied, or audited hostname expressions.<br>A resource targeted by an allow or deny rule must declare non-empty values<br>in all hostname fields. Audit-only rules record missing hostnames without<br>denying them. | false |
-| **types** | []enum | Types defines the resource kinds to which enforcement applies. Classes<br>apply to Ingress and Gateway; hostnames apply to every supported type.<br>Gateway targets gateway.networking.k8s.io/v1. Served v1beta1 Gateway<br>requests receive the same rules to prevent bypass through another version.<br/>*Enum*: Ingress, Route, ListenerSet, HTTPRoute, Gateway, TLSRoute, GRPCRoute<br/> | false |
+| **types** | []enum | Types defines the resource kinds to which hostname enforcement applies.<br>Gateway targets gateway.networking.k8s.io/v1. Served v1beta1 Gateway<br>requests receive the same rules to prevent bypass through another version.<br/>*Enum*: Ingress, Route, ListenerSet, HTTPRoute, Gateway, TLSRoute, GRPCRoute<br/> | false |
 
 
-### RuleStatus.status.rules[index].enforce.ingress.classes[index]
+### RuleStatus.status.rules[index].enforce.ingress.classes
 
 
 
-StorageClassMatch matches a class by name, or by the labels of the class
-object. Exact, exp and the label selector are ORed. The rule admission
-validator requires at least one of them. A class object that does not exist
-never matches the label selector.
+Classes restricts IngressClass and GatewayClass independently of Types.
 
 
 | **Name** | **Type** | **Description** | **Required** |
 | :---- | :---- | :----------- | :-------- |
-| **exact** | []string | Exact matches one of the provided class names exactly. | false |
+| **[gateway](#rulestatusstatusrulesindexenforceingressclassesgatewayindex)** | []object | Gateway matches GatewayClass references. | false |
+| **[ingress](#rulestatusstatusrulesindexenforceingressclassesingressindex)** | []object | Ingress matches IngressClass references, including the legacy annotation. | false |
+
+
+### RuleStatus.status.rules[index].enforce.ingress.classes.gateway[index]
+
+
+
+ClassMatch matches a referenced class by name or by the class object's labels.
+Entries and their name/selector criteria are ORed. At least one criterion is
+required. An omitted selector has no label criterion; an explicit {} selects
+every existing class. Native resource-specific reference semantics still apply.
+
+
+| **Name** | **Type** | **Description** | **Required** |
+| :---- | :---- | :----------- | :-------- |
+| **exact** | []string | Exact matches one of the provided class names. | false |
 | **exp** | string | Exp matches the class name by regular expression. | false |
-| **[matchExpressions](#rulestatusstatusrulesindexenforceingressclassesindexmatchexpressionsindex)** | []object | matchExpressions is a list of label selector requirements. The requirements are ANDed. | false |
+| **negate** | boolean | Negate inverts the combined exact/exp name match, independently of Selector.<br>It requires at least one name criterion. | false |
+| **[selector](#rulestatusstatusrulesindexenforceingressclassesgatewayindexselector)** | object | Selector matches labels on the referenced class, not on its consumer. | false |
+
+
+### RuleStatus.status.rules[index].enforce.ingress.classes.gateway[index].selector
+
+
+
+Selector matches labels on the referenced class, not on its consumer.
+
+
+| **Name** | **Type** | **Description** | **Required** |
+| :---- | :---- | :----------- | :-------- |
+| **[matchExpressions](#rulestatusstatusrulesindexenforceingressclassesgatewayindexselectormatchexpressionsindex)** | []object | matchExpressions is a list of label selector requirements. The requirements are ANDed. | false |
 | **matchLabels** | map[string]string | matchLabels is a map of {key,value} pairs. A single {key,value} in the matchLabels<br>map is equivalent to an element of matchExpressions, whose key field is "key", the<br>operator is "In", and the values array contains only "value". The requirements are ANDed. | false |
 
 
-### RuleStatus.status.rules[index].enforce.ingress.classes[index].matchExpressions[index]
+### RuleStatus.status.rules[index].enforce.ingress.classes.gateway[index].selector.matchExpressions[index]
+
+
+
+A label selector requirement is a selector that contains values, a key, and an operator that
+relates the key and values.
+
+
+| **Name** | **Type** | **Description** | **Required** |
+| :---- | :---- | :----------- | :-------- |
+| **key** | string | key is the label key that the selector applies to. | true |
+| **operator** | string | operator represents a key's relationship to a set of values.<br>Valid operators are In, NotIn, Exists and DoesNotExist. | true |
+| **values** | []string | values is an array of string values. If the operator is In or NotIn,<br>the values array must be non-empty. If the operator is Exists or DoesNotExist,<br>the values array must be empty. This array is replaced during a strategic<br>merge patch. | false |
+
+
+### RuleStatus.status.rules[index].enforce.ingress.classes.ingress[index]
+
+
+
+ClassMatch matches a referenced class by name or by the class object's labels.
+Entries and their name/selector criteria are ORed. At least one criterion is
+required. An omitted selector has no label criterion; an explicit {} selects
+every existing class. Native resource-specific reference semantics still apply.
+
+
+| **Name** | **Type** | **Description** | **Required** |
+| :---- | :---- | :----------- | :-------- |
+| **exact** | []string | Exact matches one of the provided class names. | false |
+| **exp** | string | Exp matches the class name by regular expression. | false |
+| **negate** | boolean | Negate inverts the combined exact/exp name match, independently of Selector.<br>It requires at least one name criterion. | false |
+| **[selector](#rulestatusstatusrulesindexenforceingressclassesingressindexselector)** | object | Selector matches labels on the referenced class, not on its consumer. | false |
+
+
+### RuleStatus.status.rules[index].enforce.ingress.classes.ingress[index].selector
+
+
+
+Selector matches labels on the referenced class, not on its consumer.
+
+
+| **Name** | **Type** | **Description** | **Required** |
+| :---- | :---- | :----------- | :-------- |
+| **[matchExpressions](#rulestatusstatusrulesindexenforceingressclassesingressindexselectormatchexpressionsindex)** | []object | matchExpressions is a list of label selector requirements. The requirements are ANDed. | false |
+| **matchLabels** | map[string]string | matchLabels is a map of {key,value} pairs. A single {key,value} in the matchLabels<br>map is equivalent to an element of matchExpressions, whose key field is "key", the<br>operator is "In", and the values array contains only "value". The requirements are ANDed. | false |
+
+
+### RuleStatus.status.rules[index].enforce.ingress.classes.ingress[index].selector.matchExpressions[index]
 
 
 
@@ -7343,31 +7912,56 @@ and the classes storage objects may reference.
 
 | **Name** | **Type** | **Description** | **Required** |
 | :---- | :---- | :----------- | :-------- |
-| **[attributeClasses](#rulestatusstatusrulesindexenforcestorageattributeclassesindex)** | []object | AttributeClasses matches PersistentVolumeClaim<br>spec.volumeAttributesClassName. Entries are ORed. Targets don't apply. A<br>claim without a class is not matched, since Kubernetes then applies none.<br>Updates are only matched when they change the class to one other than<br>status.currentVolumeAttributesClassName: restoring the applied class<br>cancels a modification. | false |
-| **[classes](#rulestatusstatusrulesindexenforcestorageclassesindex)** | []object | Classes matches the class referenced by each targeted object. Entries are<br>ORed. An allow or deny rule requires the targeted object to name a class<br>whenever the class would otherwise be defaulted after admission. Without<br>targets, classes apply to every supported kind. | false |
-| **targets** | []enum | Targets selects the kinds whose class reference is matched against classes.<br>volumesnapshot matches VolumeSnapshot spec.volumeSnapshotClassName.<br>Omitted targets select every supported kind. Requires classes.<br/>*Enum*: volumesnapshot<br/> | false |
-| **[volumes](#rulestatusstatusrulesindexenforcestoragevolumesindex)** | []object | Volumes matches additional PersistentVolumes. Entries are ORed. Conditions<br>on the enclosing enforcement rule must also match. The last matching<br>allow/deny decides the exception; audit never grants access. | false |
+| **[classes](#rulestatusstatusrulesindexenforcestorageclasses)** | object | Classes restricts each storage class family independently. | false |
+| **[volumes](#rulestatusstatusrulesindexenforcestoragevolumesindex)** | []object | Volumes matches additional unlabeled PVs. Tenant ownership remains an independent boundary. | false |
 
 
-### RuleStatus.status.rules[index].enforce.storage.attributeClasses[index]
+### RuleStatus.status.rules[index].enforce.storage.classes
 
 
 
-StorageClassMatch matches a class by name, or by the labels of the class
-object. Exact, exp and the label selector are ORed. The rule admission
-validator requires at least one of them. A class object that does not exist
-never matches the label selector.
+Classes restricts each storage class family independently.
 
 
 | **Name** | **Type** | **Description** | **Required** |
 | :---- | :---- | :----------- | :-------- |
-| **exact** | []string | Exact matches one of the provided class names exactly. | false |
+| **[attributes](#rulestatusstatusrulesindexenforcestorageclassesattributesindex)** | []object | Attributes matches PVC volumeAttributesClassName, including claim templates. Unset and empty names are not matched. Restoring the applied class cancels a modification. | false |
+| **[snapshot](#rulestatusstatusrulesindexenforcestorageclassessnapshotindex)** | []object | Snapshot matches VolumeSnapshot volumeSnapshotClassName. Pre-provisioned snapshots retain native behavior; dynamic snapshots must settle their class when enforcement cannot safely defer to the snapshot-controller. | false |
+| **[storage](#rulestatusstatusrulesindexenforcestorageclassesstorageindex)** | []object | Storage matches PVC storageClassName, including embedded claim templates. Explicit empty names opt out of provisioning. Enforcing rules reject unresolved omitted names so later defaulting cannot bypass request audiences. | false |
+
+
+### RuleStatus.status.rules[index].enforce.storage.classes.attributes[index]
+
+
+
+ClassMatch matches a referenced class by name or by the class object's labels.
+Entries and their name/selector criteria are ORed. At least one criterion is
+required. An omitted selector has no label criterion; an explicit {} selects
+every existing class. Native resource-specific reference semantics still apply.
+
+
+| **Name** | **Type** | **Description** | **Required** |
+| :---- | :---- | :----------- | :-------- |
+| **exact** | []string | Exact matches one of the provided class names. | false |
 | **exp** | string | Exp matches the class name by regular expression. | false |
-| **[matchExpressions](#rulestatusstatusrulesindexenforcestorageattributeclassesindexmatchexpressionsindex)** | []object | matchExpressions is a list of label selector requirements. The requirements are ANDed. | false |
+| **negate** | boolean | Negate inverts the combined exact/exp name match, independently of Selector.<br>It requires at least one name criterion. | false |
+| **[selector](#rulestatusstatusrulesindexenforcestorageclassesattributesindexselector)** | object | Selector matches labels on the referenced class, not on its consumer. | false |
+
+
+### RuleStatus.status.rules[index].enforce.storage.classes.attributes[index].selector
+
+
+
+Selector matches labels on the referenced class, not on its consumer.
+
+
+| **Name** | **Type** | **Description** | **Required** |
+| :---- | :---- | :----------- | :-------- |
+| **[matchExpressions](#rulestatusstatusrulesindexenforcestorageclassesattributesindexselectormatchexpressionsindex)** | []object | matchExpressions is a list of label selector requirements. The requirements are ANDed. | false |
 | **matchLabels** | map[string]string | matchLabels is a map of {key,value} pairs. A single {key,value} in the matchLabels<br>map is equivalent to an element of matchExpressions, whose key field is "key", the<br>operator is "In", and the values array contains only "value". The requirements are ANDed. | false |
 
 
-### RuleStatus.status.rules[index].enforce.storage.attributeClasses[index].matchExpressions[index]
+### RuleStatus.status.rules[index].enforce.storage.classes.attributes[index].selector.matchExpressions[index]
 
 
 
@@ -7382,25 +7976,84 @@ relates the key and values.
 | **values** | []string | values is an array of string values. If the operator is In or NotIn,<br>the values array must be non-empty. If the operator is Exists or DoesNotExist,<br>the values array must be empty. This array is replaced during a strategic<br>merge patch. | false |
 
 
-### RuleStatus.status.rules[index].enforce.storage.classes[index]
+### RuleStatus.status.rules[index].enforce.storage.classes.snapshot[index]
 
 
 
-StorageClassMatch matches a class by name, or by the labels of the class
-object. Exact, exp and the label selector are ORed. The rule admission
-validator requires at least one of them. A class object that does not exist
-never matches the label selector.
+ClassMatch matches a referenced class by name or by the class object's labels.
+Entries and their name/selector criteria are ORed. At least one criterion is
+required. An omitted selector has no label criterion; an explicit {} selects
+every existing class. Native resource-specific reference semantics still apply.
 
 
 | **Name** | **Type** | **Description** | **Required** |
 | :---- | :---- | :----------- | :-------- |
-| **exact** | []string | Exact matches one of the provided class names exactly. | false |
+| **exact** | []string | Exact matches one of the provided class names. | false |
 | **exp** | string | Exp matches the class name by regular expression. | false |
-| **[matchExpressions](#rulestatusstatusrulesindexenforcestorageclassesindexmatchexpressionsindex)** | []object | matchExpressions is a list of label selector requirements. The requirements are ANDed. | false |
+| **negate** | boolean | Negate inverts the combined exact/exp name match, independently of Selector.<br>It requires at least one name criterion. | false |
+| **[selector](#rulestatusstatusrulesindexenforcestorageclassessnapshotindexselector)** | object | Selector matches labels on the referenced class, not on its consumer. | false |
+
+
+### RuleStatus.status.rules[index].enforce.storage.classes.snapshot[index].selector
+
+
+
+Selector matches labels on the referenced class, not on its consumer.
+
+
+| **Name** | **Type** | **Description** | **Required** |
+| :---- | :---- | :----------- | :-------- |
+| **[matchExpressions](#rulestatusstatusrulesindexenforcestorageclassessnapshotindexselectormatchexpressionsindex)** | []object | matchExpressions is a list of label selector requirements. The requirements are ANDed. | false |
 | **matchLabels** | map[string]string | matchLabels is a map of {key,value} pairs. A single {key,value} in the matchLabels<br>map is equivalent to an element of matchExpressions, whose key field is "key", the<br>operator is "In", and the values array contains only "value". The requirements are ANDed. | false |
 
 
-### RuleStatus.status.rules[index].enforce.storage.classes[index].matchExpressions[index]
+### RuleStatus.status.rules[index].enforce.storage.classes.snapshot[index].selector.matchExpressions[index]
+
+
+
+A label selector requirement is a selector that contains values, a key, and an operator that
+relates the key and values.
+
+
+| **Name** | **Type** | **Description** | **Required** |
+| :---- | :---- | :----------- | :-------- |
+| **key** | string | key is the label key that the selector applies to. | true |
+| **operator** | string | operator represents a key's relationship to a set of values.<br>Valid operators are In, NotIn, Exists and DoesNotExist. | true |
+| **values** | []string | values is an array of string values. If the operator is In or NotIn,<br>the values array must be non-empty. If the operator is Exists or DoesNotExist,<br>the values array must be empty. This array is replaced during a strategic<br>merge patch. | false |
+
+
+### RuleStatus.status.rules[index].enforce.storage.classes.storage[index]
+
+
+
+ClassMatch matches a referenced class by name or by the class object's labels.
+Entries and their name/selector criteria are ORed. At least one criterion is
+required. An omitted selector has no label criterion; an explicit {} selects
+every existing class. Native resource-specific reference semantics still apply.
+
+
+| **Name** | **Type** | **Description** | **Required** |
+| :---- | :---- | :----------- | :-------- |
+| **exact** | []string | Exact matches one of the provided class names. | false |
+| **exp** | string | Exp matches the class name by regular expression. | false |
+| **negate** | boolean | Negate inverts the combined exact/exp name match, independently of Selector.<br>It requires at least one name criterion. | false |
+| **[selector](#rulestatusstatusrulesindexenforcestorageclassesstorageindexselector)** | object | Selector matches labels on the referenced class, not on its consumer. | false |
+
+
+### RuleStatus.status.rules[index].enforce.storage.classes.storage[index].selector
+
+
+
+Selector matches labels on the referenced class, not on its consumer.
+
+
+| **Name** | **Type** | **Description** | **Required** |
+| :---- | :---- | :----------- | :-------- |
+| **[matchExpressions](#rulestatusstatusrulesindexenforcestorageclassesstorageindexselectormatchexpressionsindex)** | []object | matchExpressions is a list of label selector requirements. The requirements are ANDed. | false |
+| **matchLabels** | map[string]string | matchLabels is a map of {key,value} pairs. A single {key,value} in the matchLabels<br>map is equivalent to an element of matchExpressions, whose key field is "key", the<br>operator is "In", and the values array contains only "value". The requirements are ANDed. | false |
+
+
+### RuleStatus.status.rules[index].enforce.storage.classes.storage[index].selector.matchExpressions[index]
 
 
 
@@ -7424,7 +8077,7 @@ PersistentVolumeMatch matches labels on the referenced PersistentVolume.
 
 | **Name** | **Type** | **Description** | **Required** |
 | :---- | :---- | :----------- | :-------- |
-| **[selector](#rulestatusstatusrulesindexenforcestoragevolumesindexselector)** | object | Selector matches existing PV labels, independently of PVC.spec.selector.<br>An explicit empty selector matches all PVs. Capsule's tenant ownership<br>label cannot be overridden by a selector or an allow decision. | true |
+| **[selector](#rulestatusstatusrulesindexenforcestoragevolumesindexselector)** | object | Selector matches existing PV labels. An explicit {} matches all PVs.<br>Capsule tenant ownership cannot be overridden by a selector or allow decision. | true |
 | **name** | string | Name identifies this match in admission and audit messages. | false |
 
 
@@ -7432,9 +8085,8 @@ PersistentVolumeMatch matches labels on the referenced PersistentVolume.
 
 
 
-Selector matches existing PV labels, independently of PVC.spec.selector.
-An explicit empty selector matches all PVs. Capsule's tenant ownership
-label cannot be overridden by a selector or an allow decision.
+Selector matches existing PV labels. An explicit {} matches all PVs.
+Capsule tenant ownership cannot be overridden by a selector or allow decision.
 
 
 | **Name** | **Type** | **Description** | **Required** |
@@ -7495,21 +8147,34 @@ Classes matches the classes referenced by Pods.
 
 
 
-StorageClassMatch matches a class by name, or by the labels of the class
-object. Exact, exp and the label selector are ORed. The rule admission
-validator requires at least one of them. A class object that does not exist
-never matches the label selector.
+ClassMatch matches a referenced class by name or by the class object's labels.
+Entries and their name/selector criteria are ORed. At least one criterion is
+required. An omitted selector has no label criterion; an explicit {} selects
+every existing class. Native resource-specific reference semantics still apply.
 
 
 | **Name** | **Type** | **Description** | **Required** |
 | :---- | :---- | :----------- | :-------- |
-| **exact** | []string | Exact matches one of the provided class names exactly. | false |
+| **exact** | []string | Exact matches one of the provided class names. | false |
 | **exp** | string | Exp matches the class name by regular expression. | false |
-| **[matchExpressions](#rulestatusstatusrulesindexenforceworkloadsclassespriorityindexmatchexpressionsindex)** | []object | matchExpressions is a list of label selector requirements. The requirements are ANDed. | false |
+| **negate** | boolean | Negate inverts the combined exact/exp name match, independently of Selector.<br>It requires at least one name criterion. | false |
+| **[selector](#rulestatusstatusrulesindexenforceworkloadsclassespriorityindexselector)** | object | Selector matches labels on the referenced class, not on its consumer. | false |
+
+
+### RuleStatus.status.rules[index].enforce.workloads.classes.priority[index].selector
+
+
+
+Selector matches labels on the referenced class, not on its consumer.
+
+
+| **Name** | **Type** | **Description** | **Required** |
+| :---- | :---- | :----------- | :-------- |
+| **[matchExpressions](#rulestatusstatusrulesindexenforceworkloadsclassespriorityindexselectormatchexpressionsindex)** | []object | matchExpressions is a list of label selector requirements. The requirements are ANDed. | false |
 | **matchLabels** | map[string]string | matchLabels is a map of {key,value} pairs. A single {key,value} in the matchLabels<br>map is equivalent to an element of matchExpressions, whose key field is "key", the<br>operator is "In", and the values array contains only "value". The requirements are ANDed. | false |
 
 
-### RuleStatus.status.rules[index].enforce.workloads.classes.priority[index].matchExpressions[index]
+### RuleStatus.status.rules[index].enforce.workloads.classes.priority[index].selector.matchExpressions[index]
 
 
 
@@ -7528,21 +8193,34 @@ relates the key and values.
 
 
 
-StorageClassMatch matches a class by name, or by the labels of the class
-object. Exact, exp and the label selector are ORed. The rule admission
-validator requires at least one of them. A class object that does not exist
-never matches the label selector.
+ClassMatch matches a referenced class by name or by the class object's labels.
+Entries and their name/selector criteria are ORed. At least one criterion is
+required. An omitted selector has no label criterion; an explicit {} selects
+every existing class. Native resource-specific reference semantics still apply.
 
 
 | **Name** | **Type** | **Description** | **Required** |
 | :---- | :---- | :----------- | :-------- |
-| **exact** | []string | Exact matches one of the provided class names exactly. | false |
+| **exact** | []string | Exact matches one of the provided class names. | false |
 | **exp** | string | Exp matches the class name by regular expression. | false |
-| **[matchExpressions](#rulestatusstatusrulesindexenforceworkloadsclassesruntimeindexmatchexpressionsindex)** | []object | matchExpressions is a list of label selector requirements. The requirements are ANDed. | false |
+| **negate** | boolean | Negate inverts the combined exact/exp name match, independently of Selector.<br>It requires at least one name criterion. | false |
+| **[selector](#rulestatusstatusrulesindexenforceworkloadsclassesruntimeindexselector)** | object | Selector matches labels on the referenced class, not on its consumer. | false |
+
+
+### RuleStatus.status.rules[index].enforce.workloads.classes.runtime[index].selector
+
+
+
+Selector matches labels on the referenced class, not on its consumer.
+
+
+| **Name** | **Type** | **Description** | **Required** |
+| :---- | :---- | :----------- | :-------- |
+| **[matchExpressions](#rulestatusstatusrulesindexenforceworkloadsclassesruntimeindexselectormatchexpressionsindex)** | []object | matchExpressions is a list of label selector requirements. The requirements are ANDed. | false |
 | **matchLabels** | map[string]string | matchLabels is a map of {key,value} pairs. A single {key,value} in the matchLabels<br>map is equivalent to an element of matchExpressions, whose key field is "key", the<br>operator is "In", and the values array contains only "value". The requirements are ANDed. | false |
 
 
-### RuleStatus.status.rules[index].enforce.workloads.classes.runtime[index].matchExpressions[index]
+### RuleStatus.status.rules[index].enforce.workloads.classes.runtime[index].selector.matchExpressions[index]
 
 
 
@@ -8317,10 +8995,11 @@ Mutated values remain subject to all applicable enforcement rules.
 
 | **Name** | **Type** | **Description** | **Required** |
 | :---- | :---- | :----------- | :-------- |
-| **action** | enum | Action chooses how explicitly supplied properties are applied.<br>Merge fills an empty schedulerName, an omitted priority or runtime class and absent security profiles, sets hostUsers, readOnlyRootFilesystem, registries.imagePullPolicy,<br>and map keys, adds missing imagePullSecrets by name, upserts lists, and conjoins required affinity.<br>Replace replaces each supplied property in full: scheduler, classes.priority, classes.runtime, hostUsers, readOnlyRootFilesystem, registries.imagePullPolicy, nodeSelector,<br>registries.imagePullSecrets, tolerations, topologySpreadConstraints, affinity, or security profiles. Omitted properties are<br>retained. Supplying affinity replaces all its branches, including omitted ones.<br>ListenerSet parent references are atomic: merge fills an absent or null<br>reference, while replace replaces the entire supplied reference.<br>DeviceClass defaults support merge only, preserving every explicit class name.<br/>*Enum*: merge, replace<br/>*Default*: merge<br/> | false |
+| **action** | enum | Action chooses how explicitly supplied properties are applied.<br>Merge fills an empty schedulerName, omitted class references and absent security profiles, sets hostUsers, readOnlyRootFilesystem, registries.imagePullPolicy,<br>and map keys, adds missing imagePullSecrets by name, upserts lists, and conjoins required affinity.<br>Replace replaces each supplied property in full: scheduler, classes.priority, classes.runtime, storage.classes, hostUsers, readOnlyRootFilesystem, registries.imagePullPolicy, nodeSelector,<br>registries.imagePullSecrets, tolerations, topologySpreadConstraints, affinity, or security profiles. Omitted properties are<br>retained. Supplying affinity replaces all its branches, including omitted ones.<br>ListenerSet parent references are atomic: merge fills an absent or null<br>reference, while replace replaces the entire supplied reference.<br>DeviceClass defaults support merge only, preserving every explicit class name.<br/>*Enum*: merge, replace<br/>*Default*: merge<br/> | false |
 | **[conditions](#rulestatusstatusrulesindexmutateindexconditionsindex)** | []object | Conditions gate this entire mutation entry and inspect the object after<br>preceding mutations. All conditions must be true; empty means apply. | false |
 | **[devices](#rulestatusstatusrulesindexmutateindexdevices)** | object | Devices configures default DeviceClass references for DRA claims and templates. | false |
 | **[ingress](#rulestatusstatusrulesindexmutateindexingress)** | object | Ingress configures Kubernetes ingress and Gateway API resource mutations. | false |
+| **[storage](#rulestatusstatusrulesindexmutateindexstorage)** | object | Storage configures class assignments for PersistentVolumeClaims and dynamic VolumeSnapshots. | false |
 | **[workloads](#rulestatusstatusrulesindexmutateindexworkloads)** | object | WorkloadMutation contains typed native Pod values. Empty maps/lists are<br>preserved so replace can clear a property; nil means the property is omitted.<br>It applies on Pod creation. Security.ReadOnlyRootFilesystem and<br>Registries.ImagePullPolicy also apply to newly added ephemeral containers on<br>subresource updates. Existing containers are never reconciled.<br>On merge, later entries override hostUsers, readOnlyRootFilesystem, registries.imagePullPolicy, matching map keys,<br>tolerations and spread constraints.<br>On merge, required affinity restrictions from applicable entries are ANDed. | false |
 
 
@@ -8349,7 +9028,19 @@ Devices configures default DeviceClass references for DRA claims and templates.
 
 | **Name** | **Type** | **Description** | **Required** |
 | :---- | :---- | :----------- | :-------- |
-| **class** | string | Class fills an omitted, null, or empty deviceClassName in each existing<br>exactly request and firstAvailable alternative. Explicit names and request<br>structure are preserved. The first applicable default wins. Supports merge<br>only; replace is rejected to preserve scheduler-selected allocations.<br>Omitted or null supplies no default. Tenant and Namespace templates are<br>supported; rendered names must satisfy native DeviceClass name validation. | false |
+| **[classes](#rulestatusstatusrulesindexmutateindexdevicesclasses)** | object | Classes supplies defaults without replacing explicit class names. | false |
+
+
+### RuleStatus.status.rules[index].mutate[index].devices.classes
+
+
+
+Classes supplies defaults without replacing explicit class names.
+
+
+| **Name** | **Type** | **Description** | **Required** |
+| :---- | :---- | :----------- | :-------- |
+| **device** | string | Device fills an omitted, null or empty deviceClassName. The first applicable default wins. | false |
 
 
 ### RuleStatus.status.rules[index].mutate[index].ingress
@@ -8361,9 +9052,21 @@ Ingress configures Kubernetes ingress and Gateway API resource mutations.
 
 | **Name** | **Type** | **Description** | **Required** |
 | :---- | :---- | :----------- | :-------- |
-| **class** | string | Class sets the targeted Ingress or Gateway class on CREATE and UPDATE.<br>Merge fills an absent or empty class, preserving explicit field/annotation<br>values. Replace sets the class and keeps an existing ingress annotation in<br>sync. Rule changes do not reconcile existing objects. Templates are allowed;<br>rendered values must be valid DNS subdomains. Omitted leaves it unchanged. | false |
+| **[classes](#rulestatusstatusrulesindexmutateindexingressclasses)** | object | Classes assigns IngressClass and GatewayClass independently. | false |
 | **[listenerSets](#rulestatusstatusrulesindexmutateindexingresslistenersets)** | object | ListenerSets configures gateway.networking.k8s.io/v1 ListenerSets. | false |
-| **types** | []enum | Types selects the kinds whose class is set. Required when class is supplied.<br>Gateway targets gateway.networking.k8s.io/v1. Served v1beta1 Gateway<br>requests receive the same class mutation for version compatibility.<br>ListenerSet parentRef mutation has its own explicit target and is unchanged.<br/>*Enum*: Ingress, Route, ListenerSet, HTTPRoute, Gateway, TLSRoute, GRPCRoute<br/> | false |
+
+
+### RuleStatus.status.rules[index].mutate[index].ingress.classes
+
+
+
+Classes assigns IngressClass and GatewayClass independently.
+
+
+| **Name** | **Type** | **Description** | **Required** |
+| :---- | :---- | :----------- | :-------- |
+| **gateway** | string | Gateway sets spec.gatewayClassName. | false |
+| **ingress** | string | Ingress sets spec.ingressClassName. | false |
 
 
 ### RuleStatus.status.rules[index].mutate[index].ingress.listenerSets
@@ -8395,6 +9098,32 @@ Attachment remains subject to the parent's allowedListeners configuration.
 | **group** | string | Group identifies the parent's API group. An explicit empty string selects<br>the core API group, following Gateway API reference semantics.<br/>*Default*: gateway.networking.k8s.io<br/> | false |
 | **kind** | string | Kind identifies the parent's kind.<br/>*Default*: Gateway<br/> | false |
 | **namespace** | string | Namespace identifies the parent's namespace. Omitted means the<br>ListenerSet's namespace; an explicit empty string is invalid. | false |
+
+
+### RuleStatus.status.rules[index].mutate[index].storage
+
+
+
+Storage configures class assignments for PersistentVolumeClaims and dynamic VolumeSnapshots.
+
+
+| **Name** | **Type** | **Description** | **Required** |
+| :---- | :---- | :----------- | :-------- |
+| **[classes](#rulestatusstatusrulesindexmutateindexstorageclasses)** | object | Classes assigns each storage class family independently. | false |
+
+
+### RuleStatus.status.rules[index].mutate[index].storage.classes
+
+
+
+Classes assigns each storage class family independently.
+
+
+| **Name** | **Type** | **Description** | **Required** |
+| :---- | :---- | :----------- | :-------- |
+| **attributes** | string | Attributes sets PVC volumeAttributesClassName. Class existence is left to Kubernetes. | false |
+| **snapshot** | string | Snapshot sets volumeSnapshotClassName on new dynamic snapshots. Pre-provisioned and group snapshots retain native behavior. | false |
+| **storage** | string | Storage sets PVC storageClassName. Native defaults already present count as set. Use replace to override them. | false |
 
 
 ### RuleStatus.status.rules[index].mutate[index].workloads
@@ -8429,7 +9158,7 @@ Classes configures the classes referenced by the Pod.
 
 | **Name** | **Type** | **Description** | **Required** |
 | :---- | :---- | :----------- | :-------- |
-| **priority** | string | Priority sets spec.priorityClassName on Pod creation, together with the<br>priority and preemptionPolicy of that PriorityClass. Merge fills an omitted<br>class; the cluster's global default class, which Kubernetes assigns before<br>admission, counts as omitted. The first applicable merge wins. Replace<br>always sets the class. The PriorityClass must exist; Capsule does not create<br>it. Omitted or null leaves the Pod unchanged. Tenant and Namespace templates<br>are supported; rendered names must satisfy native PriorityClass name<br>validation. Requires the pod target or omitted/empty targets. | false |
+| **priority** | string | Priority sets spec.priorityClassName on Pod creation, together with the<br>priority and preemptionPolicy of that PriorityClass. Merge fills an omitted<br>class. A global default assigned before admission counts as set.<br>The first applicable merge wins. Replace<br>always sets the class. The PriorityClass must exist; Capsule does not create<br>it. Omitted or null leaves the Pod unchanged. Tenant and Namespace templates<br>are supported; rendered names must satisfy native PriorityClass name<br>validation. Requires the pod target or omitted/empty targets. | false |
 | **runtime** | string | Runtime sets spec.runtimeClassName on Pod creation. Merge fills an omitted<br>class and preserves every class a Pod names: Kubernetes has no default<br>RuntimeClass, so an omitted class is unset. The first applicable merge<br>wins. Replace always sets the class. When the entries change the class of<br>a Pod, Capsule applies the overhead and the scheduling constraints of the<br>assigned RuntimeClass, as the API server does for the class a Pod names:<br>the class must exist, and a scheduling nodeSelector that conflicts with<br>the Pod rejects it. The constraints of the final class are restored when<br>a replace of nodeSelector or tolerations removes them, also when the<br>class itself did not change. Constraints the Pod already carries for a<br>class an entry replaces are residual: they are retained but not restored,<br>while a class replaced within the entries leaves nothing behind. The<br>conditions of a later entry see the overhead and the constraints of the<br>class assigned before them. Capsule does not create the RuntimeClass.<br>Omitted or null leaves the Pod unchanged. Tenant and Namespace templates<br>are supported; rendered names must satisfy native RuntimeClass name<br>validation. Requires the pod target or omitted/empty targets. | false |
 
 
@@ -10693,42 +11422,53 @@ Devices restricts DeviceClass references in ResourceClaims and ResourceClaimTemp
 
 | **Name** | **Type** | **Description** | **Required** |
 | :---- | :---- | :----------- | :-------- |
-| **[classes](#tenantspecrulesindexenforcedevicesclassesindex)** | []object | Classes matches DeviceClasses by name or existing class labels. Entries are<br>ORed; each requested class is evaluated independently in rule order.<br>An applicable allow list rejects unmatched classes. Audit never grants access.<br>Legacy Tenant.spec.deviceClasses restrictions remain an additional boundary. | false |
+| **[classes](#tenantspecrulesindexenforcedevicesclasses)** | object | Classes restricts device references independently of legacy Tenant restrictions. | false |
 
 
-### Tenant.spec.rules[index].enforce.devices.classes[index]
-
-
-
-DeviceClassMatch ORs exact names, a name expression, and a label selector.
-At least one criterion is required by rule admission validation. As with
-placement expressions, this is checked outside CEL to bound schema cost.
-
-
-| **Name** | **Type** | **Description** | **Required** |
-| :---- | :---- | :----------- | :-------- |
-| **exact** | []string | Exact matches one of these class names. | false |
-| **exp** | string | Exp matches regular expression. | false |
-| **negate** | boolean | Negate inverts the match result. Omitted means false. | false |
-| **[selector](#tenantspecrulesindexenforcedevicesclassesindexselector)** | object | Selector matches labels on the DeviceClass, not the claim or namespace.<br>Omitted means no label criterion; explicit {} matches every existing class.<br>References must resolve when selectors participate in allow/deny enforcement. | false |
-
-
-### Tenant.spec.rules[index].enforce.devices.classes[index].selector
+### Tenant.spec.rules[index].enforce.devices.classes
 
 
 
-Selector matches labels on the DeviceClass, not the claim or namespace.
-Omitted means no label criterion; explicit {} matches every existing class.
-References must resolve when selectors participate in allow/deny enforcement.
+Classes restricts device references independently of legacy Tenant restrictions.
 
 
 | **Name** | **Type** | **Description** | **Required** |
 | :---- | :---- | :----------- | :-------- |
-| **[matchExpressions](#tenantspecrulesindexenforcedevicesclassesindexselectormatchexpressionsindex)** | []object | matchExpressions is a list of label selector requirements. The requirements are ANDed. | false |
+| **[device](#tenantspecrulesindexenforcedevicesclassesdeviceindex)** | []object | Device matches every requested DeviceClass, including firstAvailable alternatives. | false |
+
+
+### Tenant.spec.rules[index].enforce.devices.classes.device[index]
+
+
+
+ClassMatch matches a referenced class by name or by the class object's labels.
+Entries and their name/selector criteria are ORed. At least one criterion is
+required. An omitted selector has no label criterion; an explicit {} selects
+every existing class. Native resource-specific reference semantics still apply.
+
+
+| **Name** | **Type** | **Description** | **Required** |
+| :---- | :---- | :----------- | :-------- |
+| **exact** | []string | Exact matches one of the provided class names. | false |
+| **exp** | string | Exp matches the class name by regular expression. | false |
+| **negate** | boolean | Negate inverts the combined exact/exp name match, independently of Selector.<br>It requires at least one name criterion. | false |
+| **[selector](#tenantspecrulesindexenforcedevicesclassesdeviceindexselector)** | object | Selector matches labels on the referenced class, not on its consumer. | false |
+
+
+### Tenant.spec.rules[index].enforce.devices.classes.device[index].selector
+
+
+
+Selector matches labels on the referenced class, not on its consumer.
+
+
+| **Name** | **Type** | **Description** | **Required** |
+| :---- | :---- | :----------- | :-------- |
+| **[matchExpressions](#tenantspecrulesindexenforcedevicesclassesdeviceindexselectormatchexpressionsindex)** | []object | matchExpressions is a list of label selector requirements. The requirements are ANDed. | false |
 | **matchLabels** | map[string]string | matchLabels is a map of {key,value} pairs. A single {key,value} in the matchLabels<br>map is equivalent to an element of matchExpressions, whose key field is "key", the<br>operator is "In", and the values array contains only "value". The requirements are ANDed. | false |
 
 
-### Tenant.spec.rules[index].enforce.devices.classes[index].selector.matchExpressions[index]
+### Tenant.spec.rules[index].enforce.devices.classes.device[index].selector.matchExpressions[index]
 
 
 
@@ -10752,30 +11492,102 @@ Enforcement for Ingress and Gateway API resource hostnames.
 
 | **Name** | **Type** | **Description** | **Required** |
 | :---- | :---- | :----------- | :-------- |
-| **[classes](#tenantspecrulesindexenforceingressclassesindex)** | []object | Classes matches IngressClass or GatewayClass names and labels. Entries,<br>and the criteria within each entry, are ORed. Label selectors read the<br>referenced class, not the ingress or namespace. Exact and exp need no read.<br>Classless objects are rejected by applicable allow/deny class rules.<br>Legacy Tenant class restrictions remain an additional boundary. | false |
+| **[classes](#tenantspecrulesindexenforceingressclasses)** | object | Classes restricts IngressClass and GatewayClass independently of Types. | false |
 | **[hostnames](#tenantspecrulesindexenforceingresshostnamesindex)** | []object | Hostnames defines allowed, denied, or audited hostname expressions.<br>A resource targeted by an allow or deny rule must declare non-empty values<br>in all hostname fields. Audit-only rules record missing hostnames without<br>denying them. | false |
-| **types** | []enum | Types defines the resource kinds to which enforcement applies. Classes<br>apply to Ingress and Gateway; hostnames apply to every supported type.<br>Gateway targets gateway.networking.k8s.io/v1. Served v1beta1 Gateway<br>requests receive the same rules to prevent bypass through another version.<br/>*Enum*: Ingress, Route, ListenerSet, HTTPRoute, Gateway, TLSRoute, GRPCRoute<br/> | false |
+| **types** | []enum | Types defines the resource kinds to which hostname enforcement applies.<br>Gateway targets gateway.networking.k8s.io/v1. Served v1beta1 Gateway<br>requests receive the same rules to prevent bypass through another version.<br/>*Enum*: Ingress, Route, ListenerSet, HTTPRoute, Gateway, TLSRoute, GRPCRoute<br/> | false |
 
 
-### Tenant.spec.rules[index].enforce.ingress.classes[index]
+### Tenant.spec.rules[index].enforce.ingress.classes
 
 
 
-StorageClassMatch matches a class by name, or by the labels of the class
-object. Exact, exp and the label selector are ORed. The rule admission
-validator requires at least one of them. A class object that does not exist
-never matches the label selector.
+Classes restricts IngressClass and GatewayClass independently of Types.
 
 
 | **Name** | **Type** | **Description** | **Required** |
 | :---- | :---- | :----------- | :-------- |
-| **exact** | []string | Exact matches one of the provided class names exactly. | false |
+| **[gateway](#tenantspecrulesindexenforceingressclassesgatewayindex)** | []object | Gateway matches GatewayClass references. | false |
+| **[ingress](#tenantspecrulesindexenforceingressclassesingressindex)** | []object | Ingress matches IngressClass references, including the legacy annotation. | false |
+
+
+### Tenant.spec.rules[index].enforce.ingress.classes.gateway[index]
+
+
+
+ClassMatch matches a referenced class by name or by the class object's labels.
+Entries and their name/selector criteria are ORed. At least one criterion is
+required. An omitted selector has no label criterion; an explicit {} selects
+every existing class. Native resource-specific reference semantics still apply.
+
+
+| **Name** | **Type** | **Description** | **Required** |
+| :---- | :---- | :----------- | :-------- |
+| **exact** | []string | Exact matches one of the provided class names. | false |
 | **exp** | string | Exp matches the class name by regular expression. | false |
-| **[matchExpressions](#tenantspecrulesindexenforceingressclassesindexmatchexpressionsindex)** | []object | matchExpressions is a list of label selector requirements. The requirements are ANDed. | false |
+| **negate** | boolean | Negate inverts the combined exact/exp name match, independently of Selector.<br>It requires at least one name criterion. | false |
+| **[selector](#tenantspecrulesindexenforceingressclassesgatewayindexselector)** | object | Selector matches labels on the referenced class, not on its consumer. | false |
+
+
+### Tenant.spec.rules[index].enforce.ingress.classes.gateway[index].selector
+
+
+
+Selector matches labels on the referenced class, not on its consumer.
+
+
+| **Name** | **Type** | **Description** | **Required** |
+| :---- | :---- | :----------- | :-------- |
+| **[matchExpressions](#tenantspecrulesindexenforceingressclassesgatewayindexselectormatchexpressionsindex)** | []object | matchExpressions is a list of label selector requirements. The requirements are ANDed. | false |
 | **matchLabels** | map[string]string | matchLabels is a map of {key,value} pairs. A single {key,value} in the matchLabels<br>map is equivalent to an element of matchExpressions, whose key field is "key", the<br>operator is "In", and the values array contains only "value". The requirements are ANDed. | false |
 
 
-### Tenant.spec.rules[index].enforce.ingress.classes[index].matchExpressions[index]
+### Tenant.spec.rules[index].enforce.ingress.classes.gateway[index].selector.matchExpressions[index]
+
+
+
+A label selector requirement is a selector that contains values, a key, and an operator that
+relates the key and values.
+
+
+| **Name** | **Type** | **Description** | **Required** |
+| :---- | :---- | :----------- | :-------- |
+| **key** | string | key is the label key that the selector applies to. | true |
+| **operator** | string | operator represents a key's relationship to a set of values.<br>Valid operators are In, NotIn, Exists and DoesNotExist. | true |
+| **values** | []string | values is an array of string values. If the operator is In or NotIn,<br>the values array must be non-empty. If the operator is Exists or DoesNotExist,<br>the values array must be empty. This array is replaced during a strategic<br>merge patch. | false |
+
+
+### Tenant.spec.rules[index].enforce.ingress.classes.ingress[index]
+
+
+
+ClassMatch matches a referenced class by name or by the class object's labels.
+Entries and their name/selector criteria are ORed. At least one criterion is
+required. An omitted selector has no label criterion; an explicit {} selects
+every existing class. Native resource-specific reference semantics still apply.
+
+
+| **Name** | **Type** | **Description** | **Required** |
+| :---- | :---- | :----------- | :-------- |
+| **exact** | []string | Exact matches one of the provided class names. | false |
+| **exp** | string | Exp matches the class name by regular expression. | false |
+| **negate** | boolean | Negate inverts the combined exact/exp name match, independently of Selector.<br>It requires at least one name criterion. | false |
+| **[selector](#tenantspecrulesindexenforceingressclassesingressindexselector)** | object | Selector matches labels on the referenced class, not on its consumer. | false |
+
+
+### Tenant.spec.rules[index].enforce.ingress.classes.ingress[index].selector
+
+
+
+Selector matches labels on the referenced class, not on its consumer.
+
+
+| **Name** | **Type** | **Description** | **Required** |
+| :---- | :---- | :----------- | :-------- |
+| **[matchExpressions](#tenantspecrulesindexenforceingressclassesingressindexselectormatchexpressionsindex)** | []object | matchExpressions is a list of label selector requirements. The requirements are ANDed. | false |
+| **matchLabels** | map[string]string | matchLabels is a map of {key,value} pairs. A single {key,value} in the matchLabels<br>map is equivalent to an element of matchExpressions, whose key field is "key", the<br>operator is "In", and the values array contains only "value". The requirements are ANDed. | false |
+
+
+### Tenant.spec.rules[index].enforce.ingress.classes.ingress[index].selector.matchExpressions[index]
 
 
 
@@ -11033,31 +11845,56 @@ and the classes storage objects may reference.
 
 | **Name** | **Type** | **Description** | **Required** |
 | :---- | :---- | :----------- | :-------- |
-| **[attributeClasses](#tenantspecrulesindexenforcestorageattributeclassesindex)** | []object | AttributeClasses matches PersistentVolumeClaim<br>spec.volumeAttributesClassName. Entries are ORed. Targets don't apply. A<br>claim without a class is not matched, since Kubernetes then applies none.<br>Updates are only matched when they change the class to one other than<br>status.currentVolumeAttributesClassName: restoring the applied class<br>cancels a modification. | false |
-| **[classes](#tenantspecrulesindexenforcestorageclassesindex)** | []object | Classes matches the class referenced by each targeted object. Entries are<br>ORed. An allow or deny rule requires the targeted object to name a class<br>whenever the class would otherwise be defaulted after admission. Without<br>targets, classes apply to every supported kind. | false |
-| **targets** | []enum | Targets selects the kinds whose class reference is matched against classes.<br>volumesnapshot matches VolumeSnapshot spec.volumeSnapshotClassName.<br>Omitted targets select every supported kind. Requires classes.<br/>*Enum*: volumesnapshot<br/> | false |
-| **[volumes](#tenantspecrulesindexenforcestoragevolumesindex)** | []object | Volumes matches additional PersistentVolumes. Entries are ORed. Conditions<br>on the enclosing enforcement rule must also match. The last matching<br>allow/deny decides the exception; audit never grants access. | false |
+| **[classes](#tenantspecrulesindexenforcestorageclasses)** | object | Classes restricts each storage class family independently. | false |
+| **[volumes](#tenantspecrulesindexenforcestoragevolumesindex)** | []object | Volumes matches additional unlabeled PVs. Tenant ownership remains an independent boundary. | false |
 
 
-### Tenant.spec.rules[index].enforce.storage.attributeClasses[index]
+### Tenant.spec.rules[index].enforce.storage.classes
 
 
 
-StorageClassMatch matches a class by name, or by the labels of the class
-object. Exact, exp and the label selector are ORed. The rule admission
-validator requires at least one of them. A class object that does not exist
-never matches the label selector.
+Classes restricts each storage class family independently.
 
 
 | **Name** | **Type** | **Description** | **Required** |
 | :---- | :---- | :----------- | :-------- |
-| **exact** | []string | Exact matches one of the provided class names exactly. | false |
+| **[attributes](#tenantspecrulesindexenforcestorageclassesattributesindex)** | []object | Attributes matches PVC volumeAttributesClassName, including claim templates. Unset and empty names are not matched. Restoring the applied class cancels a modification. | false |
+| **[snapshot](#tenantspecrulesindexenforcestorageclassessnapshotindex)** | []object | Snapshot matches VolumeSnapshot volumeSnapshotClassName. Pre-provisioned snapshots retain native behavior; dynamic snapshots must settle their class when enforcement cannot safely defer to the snapshot-controller. | false |
+| **[storage](#tenantspecrulesindexenforcestorageclassesstorageindex)** | []object | Storage matches PVC storageClassName, including embedded claim templates. Explicit empty names opt out of provisioning. Enforcing rules reject unresolved omitted names so later defaulting cannot bypass request audiences. | false |
+
+
+### Tenant.spec.rules[index].enforce.storage.classes.attributes[index]
+
+
+
+ClassMatch matches a referenced class by name or by the class object's labels.
+Entries and their name/selector criteria are ORed. At least one criterion is
+required. An omitted selector has no label criterion; an explicit {} selects
+every existing class. Native resource-specific reference semantics still apply.
+
+
+| **Name** | **Type** | **Description** | **Required** |
+| :---- | :---- | :----------- | :-------- |
+| **exact** | []string | Exact matches one of the provided class names. | false |
 | **exp** | string | Exp matches the class name by regular expression. | false |
-| **[matchExpressions](#tenantspecrulesindexenforcestorageattributeclassesindexmatchexpressionsindex)** | []object | matchExpressions is a list of label selector requirements. The requirements are ANDed. | false |
+| **negate** | boolean | Negate inverts the combined exact/exp name match, independently of Selector.<br>It requires at least one name criterion. | false |
+| **[selector](#tenantspecrulesindexenforcestorageclassesattributesindexselector)** | object | Selector matches labels on the referenced class, not on its consumer. | false |
+
+
+### Tenant.spec.rules[index].enforce.storage.classes.attributes[index].selector
+
+
+
+Selector matches labels on the referenced class, not on its consumer.
+
+
+| **Name** | **Type** | **Description** | **Required** |
+| :---- | :---- | :----------- | :-------- |
+| **[matchExpressions](#tenantspecrulesindexenforcestorageclassesattributesindexselectormatchexpressionsindex)** | []object | matchExpressions is a list of label selector requirements. The requirements are ANDed. | false |
 | **matchLabels** | map[string]string | matchLabels is a map of {key,value} pairs. A single {key,value} in the matchLabels<br>map is equivalent to an element of matchExpressions, whose key field is "key", the<br>operator is "In", and the values array contains only "value". The requirements are ANDed. | false |
 
 
-### Tenant.spec.rules[index].enforce.storage.attributeClasses[index].matchExpressions[index]
+### Tenant.spec.rules[index].enforce.storage.classes.attributes[index].selector.matchExpressions[index]
 
 
 
@@ -11072,25 +11909,84 @@ relates the key and values.
 | **values** | []string | values is an array of string values. If the operator is In or NotIn,<br>the values array must be non-empty. If the operator is Exists or DoesNotExist,<br>the values array must be empty. This array is replaced during a strategic<br>merge patch. | false |
 
 
-### Tenant.spec.rules[index].enforce.storage.classes[index]
+### Tenant.spec.rules[index].enforce.storage.classes.snapshot[index]
 
 
 
-StorageClassMatch matches a class by name, or by the labels of the class
-object. Exact, exp and the label selector are ORed. The rule admission
-validator requires at least one of them. A class object that does not exist
-never matches the label selector.
+ClassMatch matches a referenced class by name or by the class object's labels.
+Entries and their name/selector criteria are ORed. At least one criterion is
+required. An omitted selector has no label criterion; an explicit {} selects
+every existing class. Native resource-specific reference semantics still apply.
 
 
 | **Name** | **Type** | **Description** | **Required** |
 | :---- | :---- | :----------- | :-------- |
-| **exact** | []string | Exact matches one of the provided class names exactly. | false |
+| **exact** | []string | Exact matches one of the provided class names. | false |
 | **exp** | string | Exp matches the class name by regular expression. | false |
-| **[matchExpressions](#tenantspecrulesindexenforcestorageclassesindexmatchexpressionsindex)** | []object | matchExpressions is a list of label selector requirements. The requirements are ANDed. | false |
+| **negate** | boolean | Negate inverts the combined exact/exp name match, independently of Selector.<br>It requires at least one name criterion. | false |
+| **[selector](#tenantspecrulesindexenforcestorageclassessnapshotindexselector)** | object | Selector matches labels on the referenced class, not on its consumer. | false |
+
+
+### Tenant.spec.rules[index].enforce.storage.classes.snapshot[index].selector
+
+
+
+Selector matches labels on the referenced class, not on its consumer.
+
+
+| **Name** | **Type** | **Description** | **Required** |
+| :---- | :---- | :----------- | :-------- |
+| **[matchExpressions](#tenantspecrulesindexenforcestorageclassessnapshotindexselectormatchexpressionsindex)** | []object | matchExpressions is a list of label selector requirements. The requirements are ANDed. | false |
 | **matchLabels** | map[string]string | matchLabels is a map of {key,value} pairs. A single {key,value} in the matchLabels<br>map is equivalent to an element of matchExpressions, whose key field is "key", the<br>operator is "In", and the values array contains only "value". The requirements are ANDed. | false |
 
 
-### Tenant.spec.rules[index].enforce.storage.classes[index].matchExpressions[index]
+### Tenant.spec.rules[index].enforce.storage.classes.snapshot[index].selector.matchExpressions[index]
+
+
+
+A label selector requirement is a selector that contains values, a key, and an operator that
+relates the key and values.
+
+
+| **Name** | **Type** | **Description** | **Required** |
+| :---- | :---- | :----------- | :-------- |
+| **key** | string | key is the label key that the selector applies to. | true |
+| **operator** | string | operator represents a key's relationship to a set of values.<br>Valid operators are In, NotIn, Exists and DoesNotExist. | true |
+| **values** | []string | values is an array of string values. If the operator is In or NotIn,<br>the values array must be non-empty. If the operator is Exists or DoesNotExist,<br>the values array must be empty. This array is replaced during a strategic<br>merge patch. | false |
+
+
+### Tenant.spec.rules[index].enforce.storage.classes.storage[index]
+
+
+
+ClassMatch matches a referenced class by name or by the class object's labels.
+Entries and their name/selector criteria are ORed. At least one criterion is
+required. An omitted selector has no label criterion; an explicit {} selects
+every existing class. Native resource-specific reference semantics still apply.
+
+
+| **Name** | **Type** | **Description** | **Required** |
+| :---- | :---- | :----------- | :-------- |
+| **exact** | []string | Exact matches one of the provided class names. | false |
+| **exp** | string | Exp matches the class name by regular expression. | false |
+| **negate** | boolean | Negate inverts the combined exact/exp name match, independently of Selector.<br>It requires at least one name criterion. | false |
+| **[selector](#tenantspecrulesindexenforcestorageclassesstorageindexselector)** | object | Selector matches labels on the referenced class, not on its consumer. | false |
+
+
+### Tenant.spec.rules[index].enforce.storage.classes.storage[index].selector
+
+
+
+Selector matches labels on the referenced class, not on its consumer.
+
+
+| **Name** | **Type** | **Description** | **Required** |
+| :---- | :---- | :----------- | :-------- |
+| **[matchExpressions](#tenantspecrulesindexenforcestorageclassesstorageindexselectormatchexpressionsindex)** | []object | matchExpressions is a list of label selector requirements. The requirements are ANDed. | false |
+| **matchLabels** | map[string]string | matchLabels is a map of {key,value} pairs. A single {key,value} in the matchLabels<br>map is equivalent to an element of matchExpressions, whose key field is "key", the<br>operator is "In", and the values array contains only "value". The requirements are ANDed. | false |
+
+
+### Tenant.spec.rules[index].enforce.storage.classes.storage[index].selector.matchExpressions[index]
 
 
 
@@ -11114,7 +12010,7 @@ PersistentVolumeMatch matches labels on the referenced PersistentVolume.
 
 | **Name** | **Type** | **Description** | **Required** |
 | :---- | :---- | :----------- | :-------- |
-| **[selector](#tenantspecrulesindexenforcestoragevolumesindexselector)** | object | Selector matches existing PV labels, independently of PVC.spec.selector.<br>An explicit empty selector matches all PVs. Capsule's tenant ownership<br>label cannot be overridden by a selector or an allow decision. | true |
+| **[selector](#tenantspecrulesindexenforcestoragevolumesindexselector)** | object | Selector matches existing PV labels. An explicit {} matches all PVs.<br>Capsule tenant ownership cannot be overridden by a selector or allow decision. | true |
 | **name** | string | Name identifies this match in admission and audit messages. | false |
 
 
@@ -11122,9 +12018,8 @@ PersistentVolumeMatch matches labels on the referenced PersistentVolume.
 
 
 
-Selector matches existing PV labels, independently of PVC.spec.selector.
-An explicit empty selector matches all PVs. Capsule's tenant ownership
-label cannot be overridden by a selector or an allow decision.
+Selector matches existing PV labels. An explicit {} matches all PVs.
+Capsule tenant ownership cannot be overridden by a selector or allow decision.
 
 
 | **Name** | **Type** | **Description** | **Required** |
@@ -11185,21 +12080,34 @@ Classes matches the classes referenced by Pods.
 
 
 
-StorageClassMatch matches a class by name, or by the labels of the class
-object. Exact, exp and the label selector are ORed. The rule admission
-validator requires at least one of them. A class object that does not exist
-never matches the label selector.
+ClassMatch matches a referenced class by name or by the class object's labels.
+Entries and their name/selector criteria are ORed. At least one criterion is
+required. An omitted selector has no label criterion; an explicit {} selects
+every existing class. Native resource-specific reference semantics still apply.
 
 
 | **Name** | **Type** | **Description** | **Required** |
 | :---- | :---- | :----------- | :-------- |
-| **exact** | []string | Exact matches one of the provided class names exactly. | false |
+| **exact** | []string | Exact matches one of the provided class names. | false |
 | **exp** | string | Exp matches the class name by regular expression. | false |
-| **[matchExpressions](#tenantspecrulesindexenforceworkloadsclassespriorityindexmatchexpressionsindex)** | []object | matchExpressions is a list of label selector requirements. The requirements are ANDed. | false |
+| **negate** | boolean | Negate inverts the combined exact/exp name match, independently of Selector.<br>It requires at least one name criterion. | false |
+| **[selector](#tenantspecrulesindexenforceworkloadsclassespriorityindexselector)** | object | Selector matches labels on the referenced class, not on its consumer. | false |
+
+
+### Tenant.spec.rules[index].enforce.workloads.classes.priority[index].selector
+
+
+
+Selector matches labels on the referenced class, not on its consumer.
+
+
+| **Name** | **Type** | **Description** | **Required** |
+| :---- | :---- | :----------- | :-------- |
+| **[matchExpressions](#tenantspecrulesindexenforceworkloadsclassespriorityindexselectormatchexpressionsindex)** | []object | matchExpressions is a list of label selector requirements. The requirements are ANDed. | false |
 | **matchLabels** | map[string]string | matchLabels is a map of {key,value} pairs. A single {key,value} in the matchLabels<br>map is equivalent to an element of matchExpressions, whose key field is "key", the<br>operator is "In", and the values array contains only "value". The requirements are ANDed. | false |
 
 
-### Tenant.spec.rules[index].enforce.workloads.classes.priority[index].matchExpressions[index]
+### Tenant.spec.rules[index].enforce.workloads.classes.priority[index].selector.matchExpressions[index]
 
 
 
@@ -11218,21 +12126,34 @@ relates the key and values.
 
 
 
-StorageClassMatch matches a class by name, or by the labels of the class
-object. Exact, exp and the label selector are ORed. The rule admission
-validator requires at least one of them. A class object that does not exist
-never matches the label selector.
+ClassMatch matches a referenced class by name or by the class object's labels.
+Entries and their name/selector criteria are ORed. At least one criterion is
+required. An omitted selector has no label criterion; an explicit {} selects
+every existing class. Native resource-specific reference semantics still apply.
 
 
 | **Name** | **Type** | **Description** | **Required** |
 | :---- | :---- | :----------- | :-------- |
-| **exact** | []string | Exact matches one of the provided class names exactly. | false |
+| **exact** | []string | Exact matches one of the provided class names. | false |
 | **exp** | string | Exp matches the class name by regular expression. | false |
-| **[matchExpressions](#tenantspecrulesindexenforceworkloadsclassesruntimeindexmatchexpressionsindex)** | []object | matchExpressions is a list of label selector requirements. The requirements are ANDed. | false |
+| **negate** | boolean | Negate inverts the combined exact/exp name match, independently of Selector.<br>It requires at least one name criterion. | false |
+| **[selector](#tenantspecrulesindexenforceworkloadsclassesruntimeindexselector)** | object | Selector matches labels on the referenced class, not on its consumer. | false |
+
+
+### Tenant.spec.rules[index].enforce.workloads.classes.runtime[index].selector
+
+
+
+Selector matches labels on the referenced class, not on its consumer.
+
+
+| **Name** | **Type** | **Description** | **Required** |
+| :---- | :---- | :----------- | :-------- |
+| **[matchExpressions](#tenantspecrulesindexenforceworkloadsclassesruntimeindexselectormatchexpressionsindex)** | []object | matchExpressions is a list of label selector requirements. The requirements are ANDed. | false |
 | **matchLabels** | map[string]string | matchLabels is a map of {key,value} pairs. A single {key,value} in the matchLabels<br>map is equivalent to an element of matchExpressions, whose key field is "key", the<br>operator is "In", and the values array contains only "value". The requirements are ANDed. | false |
 
 
-### Tenant.spec.rules[index].enforce.workloads.classes.runtime[index].matchExpressions[index]
+### Tenant.spec.rules[index].enforce.workloads.classes.runtime[index].selector.matchExpressions[index]
 
 
 
@@ -12007,10 +12928,11 @@ Mutated values remain subject to all applicable enforcement rules.
 
 | **Name** | **Type** | **Description** | **Required** |
 | :---- | :---- | :----------- | :-------- |
-| **action** | enum | Action chooses how explicitly supplied properties are applied.<br>Merge fills an empty schedulerName, an omitted priority or runtime class and absent security profiles, sets hostUsers, readOnlyRootFilesystem, registries.imagePullPolicy,<br>and map keys, adds missing imagePullSecrets by name, upserts lists, and conjoins required affinity.<br>Replace replaces each supplied property in full: scheduler, classes.priority, classes.runtime, hostUsers, readOnlyRootFilesystem, registries.imagePullPolicy, nodeSelector,<br>registries.imagePullSecrets, tolerations, topologySpreadConstraints, affinity, or security profiles. Omitted properties are<br>retained. Supplying affinity replaces all its branches, including omitted ones.<br>ListenerSet parent references are atomic: merge fills an absent or null<br>reference, while replace replaces the entire supplied reference.<br>DeviceClass defaults support merge only, preserving every explicit class name.<br/>*Enum*: merge, replace<br/>*Default*: merge<br/> | false |
+| **action** | enum | Action chooses how explicitly supplied properties are applied.<br>Merge fills an empty schedulerName, omitted class references and absent security profiles, sets hostUsers, readOnlyRootFilesystem, registries.imagePullPolicy,<br>and map keys, adds missing imagePullSecrets by name, upserts lists, and conjoins required affinity.<br>Replace replaces each supplied property in full: scheduler, classes.priority, classes.runtime, storage.classes, hostUsers, readOnlyRootFilesystem, registries.imagePullPolicy, nodeSelector,<br>registries.imagePullSecrets, tolerations, topologySpreadConstraints, affinity, or security profiles. Omitted properties are<br>retained. Supplying affinity replaces all its branches, including omitted ones.<br>ListenerSet parent references are atomic: merge fills an absent or null<br>reference, while replace replaces the entire supplied reference.<br>DeviceClass defaults support merge only, preserving every explicit class name.<br/>*Enum*: merge, replace<br/>*Default*: merge<br/> | false |
 | **[conditions](#tenantspecrulesindexmutateindexconditionsindex)** | []object | Conditions gate this entire mutation entry and inspect the object after<br>preceding mutations. All conditions must be true; empty means apply. | false |
 | **[devices](#tenantspecrulesindexmutateindexdevices)** | object | Devices configures default DeviceClass references for DRA claims and templates. | false |
 | **[ingress](#tenantspecrulesindexmutateindexingress)** | object | Ingress configures Kubernetes ingress and Gateway API resource mutations. | false |
+| **[storage](#tenantspecrulesindexmutateindexstorage)** | object | Storage configures class assignments for PersistentVolumeClaims and dynamic VolumeSnapshots. | false |
 | **[workloads](#tenantspecrulesindexmutateindexworkloads)** | object | WorkloadMutation contains typed native Pod values. Empty maps/lists are<br>preserved so replace can clear a property; nil means the property is omitted.<br>It applies on Pod creation. Security.ReadOnlyRootFilesystem and<br>Registries.ImagePullPolicy also apply to newly added ephemeral containers on<br>subresource updates. Existing containers are never reconciled.<br>On merge, later entries override hostUsers, readOnlyRootFilesystem, registries.imagePullPolicy, matching map keys,<br>tolerations and spread constraints.<br>On merge, required affinity restrictions from applicable entries are ANDed. | false |
 
 
@@ -12039,7 +12961,19 @@ Devices configures default DeviceClass references for DRA claims and templates.
 
 | **Name** | **Type** | **Description** | **Required** |
 | :---- | :---- | :----------- | :-------- |
-| **class** | string | Class fills an omitted, null, or empty deviceClassName in each existing<br>exactly request and firstAvailable alternative. Explicit names and request<br>structure are preserved. The first applicable default wins. Supports merge<br>only; replace is rejected to preserve scheduler-selected allocations.<br>Omitted or null supplies no default. Tenant and Namespace templates are<br>supported; rendered names must satisfy native DeviceClass name validation. | false |
+| **[classes](#tenantspecrulesindexmutateindexdevicesclasses)** | object | Classes supplies defaults without replacing explicit class names. | false |
+
+
+### Tenant.spec.rules[index].mutate[index].devices.classes
+
+
+
+Classes supplies defaults without replacing explicit class names.
+
+
+| **Name** | **Type** | **Description** | **Required** |
+| :---- | :---- | :----------- | :-------- |
+| **device** | string | Device fills an omitted, null or empty deviceClassName. The first applicable default wins. | false |
 
 
 ### Tenant.spec.rules[index].mutate[index].ingress
@@ -12051,9 +12985,21 @@ Ingress configures Kubernetes ingress and Gateway API resource mutations.
 
 | **Name** | **Type** | **Description** | **Required** |
 | :---- | :---- | :----------- | :-------- |
-| **class** | string | Class sets the targeted Ingress or Gateway class on CREATE and UPDATE.<br>Merge fills an absent or empty class, preserving explicit field/annotation<br>values. Replace sets the class and keeps an existing ingress annotation in<br>sync. Rule changes do not reconcile existing objects. Templates are allowed;<br>rendered values must be valid DNS subdomains. Omitted leaves it unchanged. | false |
+| **[classes](#tenantspecrulesindexmutateindexingressclasses)** | object | Classes assigns IngressClass and GatewayClass independently. | false |
 | **[listenerSets](#tenantspecrulesindexmutateindexingresslistenersets)** | object | ListenerSets configures gateway.networking.k8s.io/v1 ListenerSets. | false |
-| **types** | []enum | Types selects the kinds whose class is set. Required when class is supplied.<br>Gateway targets gateway.networking.k8s.io/v1. Served v1beta1 Gateway<br>requests receive the same class mutation for version compatibility.<br>ListenerSet parentRef mutation has its own explicit target and is unchanged.<br/>*Enum*: Ingress, Route, ListenerSet, HTTPRoute, Gateway, TLSRoute, GRPCRoute<br/> | false |
+
+
+### Tenant.spec.rules[index].mutate[index].ingress.classes
+
+
+
+Classes assigns IngressClass and GatewayClass independently.
+
+
+| **Name** | **Type** | **Description** | **Required** |
+| :---- | :---- | :----------- | :-------- |
+| **gateway** | string | Gateway sets spec.gatewayClassName. | false |
+| **ingress** | string | Ingress sets spec.ingressClassName. | false |
 
 
 ### Tenant.spec.rules[index].mutate[index].ingress.listenerSets
@@ -12085,6 +13031,32 @@ Attachment remains subject to the parent's allowedListeners configuration.
 | **group** | string | Group identifies the parent's API group. An explicit empty string selects<br>the core API group, following Gateway API reference semantics.<br/>*Default*: gateway.networking.k8s.io<br/> | false |
 | **kind** | string | Kind identifies the parent's kind.<br/>*Default*: Gateway<br/> | false |
 | **namespace** | string | Namespace identifies the parent's namespace. Omitted means the<br>ListenerSet's namespace; an explicit empty string is invalid. | false |
+
+
+### Tenant.spec.rules[index].mutate[index].storage
+
+
+
+Storage configures class assignments for PersistentVolumeClaims and dynamic VolumeSnapshots.
+
+
+| **Name** | **Type** | **Description** | **Required** |
+| :---- | :---- | :----------- | :-------- |
+| **[classes](#tenantspecrulesindexmutateindexstorageclasses)** | object | Classes assigns each storage class family independently. | false |
+
+
+### Tenant.spec.rules[index].mutate[index].storage.classes
+
+
+
+Classes assigns each storage class family independently.
+
+
+| **Name** | **Type** | **Description** | **Required** |
+| :---- | :---- | :----------- | :-------- |
+| **attributes** | string | Attributes sets PVC volumeAttributesClassName. Class existence is left to Kubernetes. | false |
+| **snapshot** | string | Snapshot sets volumeSnapshotClassName on new dynamic snapshots. Pre-provisioned and group snapshots retain native behavior. | false |
+| **storage** | string | Storage sets PVC storageClassName. Native defaults already present count as set. Use replace to override them. | false |
 
 
 ### Tenant.spec.rules[index].mutate[index].workloads
@@ -12119,7 +13091,7 @@ Classes configures the classes referenced by the Pod.
 
 | **Name** | **Type** | **Description** | **Required** |
 | :---- | :---- | :----------- | :-------- |
-| **priority** | string | Priority sets spec.priorityClassName on Pod creation, together with the<br>priority and preemptionPolicy of that PriorityClass. Merge fills an omitted<br>class; the cluster's global default class, which Kubernetes assigns before<br>admission, counts as omitted. The first applicable merge wins. Replace<br>always sets the class. The PriorityClass must exist; Capsule does not create<br>it. Omitted or null leaves the Pod unchanged. Tenant and Namespace templates<br>are supported; rendered names must satisfy native PriorityClass name<br>validation. Requires the pod target or omitted/empty targets. | false |
+| **priority** | string | Priority sets spec.priorityClassName on Pod creation, together with the<br>priority and preemptionPolicy of that PriorityClass. Merge fills an omitted<br>class. A global default assigned before admission counts as set.<br>The first applicable merge wins. Replace<br>always sets the class. The PriorityClass must exist; Capsule does not create<br>it. Omitted or null leaves the Pod unchanged. Tenant and Namespace templates<br>are supported; rendered names must satisfy native PriorityClass name<br>validation. Requires the pod target or omitted/empty targets. | false |
 | **runtime** | string | Runtime sets spec.runtimeClassName on Pod creation. Merge fills an omitted<br>class and preserves every class a Pod names: Kubernetes has no default<br>RuntimeClass, so an omitted class is unset. The first applicable merge<br>wins. Replace always sets the class. When the entries change the class of<br>a Pod, Capsule applies the overhead and the scheduling constraints of the<br>assigned RuntimeClass, as the API server does for the class a Pod names:<br>the class must exist, and a scheduling nodeSelector that conflicts with<br>the Pod rejects it. The constraints of the final class are restored when<br>a replace of nodeSelector or tolerations removes them, also when the<br>class itself did not change. Constraints the Pod already carries for a<br>class an entry replaces are residual: they are retained but not restored,<br>while a class replaced within the entries leaves nothing behind. The<br>conditions of a later entry see the overhead and the constraints of the<br>class assigned before them. Capsule does not create the RuntimeClass.<br>Omitted or null leaves the Pod unchanged. Tenant and Namespace templates<br>are supported; rendered names must satisfy native RuntimeClass name<br>validation. Requires the pod target or omitted/empty targets. | false |
 
 

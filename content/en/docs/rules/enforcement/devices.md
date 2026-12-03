@@ -6,7 +6,7 @@ description: >
 ---
 
 DeviceClass enforcement is configured under
-`spec.rules[].enforce.devices.classes`. It controls which classes may be
+`spec.rules[].enforce.devices.classes.device`. It controls which classes may be
 referenced by ResourceClaims and ResourceClaimTemplates in selected Tenant
 namespaces. DeviceClasses are cluster-scoped resources used by
 [Dynamic Resource Allocation (DRA)](https://kubernetes.io/docs/concepts/resource-management/dynamic-resource-allocation/).
@@ -66,7 +66,7 @@ the resulting references still have to pass the enforcement rules below.
 
 ## Device Classes {#classes}
 
-Each entry in `devices.classes` must define `exact`, `exp`, or `selector`.
+Each entry in `devices.classes.device` must define `exact`, `exp`, or `selector`.
 Entries are alternatives: any matching entry matches that enforcement rule.
 Within an entry, the name criterion and label selector are also alternatives.
 
@@ -162,7 +162,8 @@ spec:
         action: deny
         devices:
           classes:
-            - exp: ".*"
+            device:
+              - exp: ".*"
     - namespaceSelector:
         matchLabels:
           device-profile: gpu
@@ -170,13 +171,14 @@ spec:
         action: allow
         devices:
           classes:
-            - exact:
-                - solar-gpu
-            - exp: "^solar-gpu-[a-z0-9-]+$"
-            - selector:
-                matchLabels:
-                  devices.example.com/tenant: solar
-                  devices.example.com/pool: gpu
+            device:
+              - exact:
+                  - solar-gpu
+              - exp: "^solar-gpu-[a-z0-9-]+$"
+              - selector:
+                  matchLabels:
+                    devices.example.com/tenant: solar
+                    devices.example.com/pool: gpu
     - namespaceSelector:
         matchLabels:
           device-profile: gpu
@@ -184,9 +186,10 @@ spec:
         action: deny
         devices:
           classes:
-            - selector:
-                matchLabels:
-                  devices.example.com/quarantined: "true"
+            device:
+              - selector:
+                  matchLabels:
+                    devices.example.com/quarantined: "true"
 ```
 
 The namespace selector matches namespace labels. The nested class selectors

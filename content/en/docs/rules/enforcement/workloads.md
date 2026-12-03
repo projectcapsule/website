@@ -1718,12 +1718,12 @@ supplied field matches, and the entries of the list are alternatives:
 |---|---|
 | `exact` | One of up to 64 class names. |
 | `exp` | The class name, by regular expression. |
-| `matchLabels`, `matchExpressions` | The labels of the PriorityClass object, as a Kubernetes label selector. |
+| `selector.matchLabels`, `selector.matchExpressions` | The labels of the PriorityClass object, as a Kubernetes label selector. |
 
 An entry needs at least one of these fields, and each rule supports up to 64
 entries. Empty entries, invalid expressions, and invalid selectors are rejected
-when the policy is saved. Class matchers have no `negate` field; use a `deny`
-rule to exclude classes.
+when the policy is saved. `negate` inverts a supplied exact/exp name criterion
+independently of the selector. An explicit `selector: {}` matches all existing classes.
 
 Allow classes by name, by naming convention, or by a label the platform team
 sets on the PriorityClass:
@@ -1745,8 +1745,9 @@ spec:
             priority:
               - exact: [solar-standard]
                 exp: '^solar-batch-[a-z0-9-]+$'
-              - matchLabels:
-                  example.com/tier: customer
+              - selector:
+                  matchLabels:
+                    example.com/tier: customer
 ```
 
 | Pod priority class at enforcement | Result |
@@ -1796,8 +1797,9 @@ spec:
         workloads:
           classes:
             priority:
-              - matchLabels:
-                  example.com/tier: customer
+              - selector:
+                  matchLabels:
+                    example.com/tier: customer
 ```
 
 This records an audit event for every Pod using a customer-tier class. An audit
@@ -1820,7 +1822,7 @@ in the submitted manifest:
 An allow-list rejects Pods that received a global default it does not list.
 Either allow that class, or assign a namespace default with the
 [priority class mutation](/docs/rules/mutate/workloads/#priority-class), which
-replaces the global default before enforcement.
+can replace the global default before enforcement when configured with `action: replace`.
 
 ### Match class labels
 
@@ -1928,8 +1930,9 @@ spec:
         workloads:
           classes:
             priority:
-              - matchLabels:
-                  example.com/tier: customer
+              - selector:
+                  matchLabels:
+                    example.com/tier: customer
     - namespaceSelector:
         matchLabels:
           environment: development
@@ -1959,8 +1962,8 @@ field with per-namespace policy:
 |---|---|
 | `priorityClasses.allowed` | `exact` in an `action: allow` rule. |
 | `priorityClasses.allowedRegex` | `exp` in an `action: allow` rule. |
-| `priorityClasses.matchLabels`, `matchExpressions` | The same selector fields in an `action: allow` rule. |
-| `priorityClasses.default` | [`mutate[].workloads.classes.priority`](/docs/rules/mutate/workloads/#priority-class) with `action: merge`. |
+| `priorityClasses.matchLabels`, `matchExpressions` | `selector.matchLabels` and `selector.matchExpressions` in an `action: allow` rule. |
+| `priorityClasses.default` | [`mutate[].workloads.classes.priority`](/docs/rules/mutate/workloads/#priority-class) with `action: replace` to override a native default, or `merge` to preserve one. |
 
 The legacy field always admits its `default` class. With rules, the class set
 by a mutation must itself be allowed by any applicable allow-list.
@@ -1987,12 +1990,12 @@ To give Pods a class when they name none, use the
 resulting class is checked by these matchers like a submitted one.
 
 Entries support the same fields as [priority classes](#priority-classes):
-`exact` names, an `exp` expression, and `matchLabels`/`matchExpressions` on the
+`exact` names, an `exp` expression, `negate`, and `selector` on the
 labels of the RuntimeClass object. A class matches an entry when any supplied
 field matches, the entries of the list are alternatives, and each rule supports
 up to 64 entries. Empty entries, invalid expressions, and invalid selectors are
-rejected when the policy is saved. Class matchers have no `negate` field; use a
-`deny` rule to exclude classes.
+rejected when the policy is saved. `negate` inverts only the supplied name
+criterion; `selector: {}` matches every existing class.
 
 Allow a sandboxed runtime by name, by naming convention, or by a label the
 platform team sets on the RuntimeClass:
@@ -2014,8 +2017,9 @@ spec:
             runtime:
               - exact: [solar-sandbox]
                 exp: '^solar-runtime-[a-z0-9-]+$'
-              - matchLabels:
-                  example.com/isolation: sandboxed
+              - selector:
+                  matchLabels:
+                    example.com/isolation: sandboxed
 ```
 
 | Pod runtime class at enforcement | Result |
@@ -2113,8 +2117,9 @@ spec:
         workloads:
           classes:
             runtime:
-              - matchLabels:
-                  example.com/isolation: sandboxed
+              - selector:
+                  matchLabels:
+                    example.com/isolation: sandboxed
     - namespaceSelector:
         matchLabels:
           workload-isolation: trusted
@@ -2144,7 +2149,7 @@ field with per-namespace policy:
 |---|---|
 | `runtimeClasses.allowed` | `exact` in an `action: allow` rule. |
 | `runtimeClasses.allowedRegex` | `exp` in an `action: allow` rule. |
-| `runtimeClasses.matchLabels`, `matchExpressions` | The same selector fields in an `action: allow` rule. |
+| `runtimeClasses.matchLabels`, `matchExpressions` | `selector.matchLabels` and `selector.matchExpressions` in an `action: allow` rule. |
 | `runtimeClasses.default` | [`mutate[].workloads.classes.runtime`](/docs/rules/mutate/workloads/#runtime-class) with `action: merge`. |
 
 The legacy field always admits its `default` class. With rules, the class set

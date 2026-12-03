@@ -1002,20 +1002,18 @@ is a Pod-level setting: use `targets: [pod]`, `targets: []`, or omit targets.
 
 Kubernetes assigns the PriorityClass marked `globalDefault: true` to every Pod
 that names no class, before Capsule receives the admission request. `merge`
-counts that class as omitted, so a namespace default takes precedence over the
-cluster default:
+preserves this observed name. Use `replace` to give a namespace class precedence
+over the cluster default:
 
 | Class on the Pod at admission | `merge` | `replace` |
 |---|---|---|
 | None | Configured class | Configured class |
-| The cluster's global default | Configured class | Configured class |
+| The cluster's global default | Preserved | Configured class |
 | Another class | Preserved | Configured class |
 | The configured class | Unchanged | Unchanged |
 
-Capsule cannot distinguish an omitted class from the global default named
-explicitly: both reach admission with the same value, and `merge` replaces both.
-A class is judged by its current `globalDefault` flag on the API server, so
-promoting or demoting a PriorityClass takes effect on the next Pod.
+Capsule cannot distinguish a native default from the same name supplied
+explicitly. Merge preserves both, consistently with other class mutations.
 
 When several entries set a class, the first applicable `merge` decides and later
 `merge` entries keep its result. A later `replace` still overrides it.
@@ -1075,7 +1073,8 @@ spec:
 
 | Request | Result from these rules |
 |---|---|
-| New Pod in `production` without a class, or with the cluster's global default | Receives `solar-standard`. |
+| New Pod in `production` with no class at admission | Receives `solar-standard`. |
+| Native global default already present in `production` | Preserved by merge; must pass the allow-list. |
 | New Pod in `production` naming `solar-critical` | Preserved and allowed. |
 | New Pod in `production` naming another class | Preserved by `merge`, then denied by the allow-list. |
 | New Pod in `development`, with any class or none | Receives `solar-low`. |
@@ -1409,7 +1408,8 @@ spec:
 | Root filesystem flag omitted or `false` | Set to `true` on regular/init containers at creation and newly added ephemeral containers. |
 | Pod seccomp or AppArmor profile omitted | Defaulted to RuntimeDefault. |
 | Explicit Pod or container profile | Preserved by mutation, then rejected unless its effective type is RuntimeDefault. |
-| Priority class omitted, or the cluster's global default | Set to `checkout-standard`, with its priority and preemption policy. |
+| Priority class absent at admission | Set to `checkout-standard`, with its priority and preemption policy. |
+| Native global priority class already present | Preserved by merge; still subject to enforcement. |
 | Explicit priority class | Preserved by mutation, then rejected unless it is `checkout-standard` or `checkout-batch`. |
 | Existing node selector or required affinity | Combined with the configured restrictions, then checked by the placement allowlists. |
 | Namespace without `example.com/application: checkout` | These rules do not apply. |

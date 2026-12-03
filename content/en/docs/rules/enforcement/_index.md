@@ -169,8 +169,8 @@ behavior, and admission scope.
 | [Services](/docs/rules/enforcement/network/#services) | `services` | [Service reference](/docs/rules/enforcement/network/#service-reference) |
 | [Ingress](/docs/rules/enforcement/network/#ingress) | `ingress` | [Ingress reference](/docs/rules/enforcement/network/#ingress-reference) |
 | [Network Policies](/docs/rules/enforcement/network/#policies) | `network.policies.ingress.cidrs`, `network.policies.egress.cidrs` | [NetworkPolicy reference](/docs/rules/enforcement/network/#policies-reference) |
-| [Storage](/docs/rules/enforcement/storage/) | `storage.volumes` | [Storage reference](/docs/rules/enforcement/storage/#reference) |
-| [Devices](/docs/rules/enforcement/devices/) | `devices.classes` | [DeviceClass reference](/docs/rules/enforcement/devices/#reference) |
+| [Storage](/docs/rules/enforcement/storage/) | `storage.volumes`, `storage.classes` | [Storage reference](/docs/rules/enforcement/storage/#reference) |
+| [Devices](/docs/rules/enforcement/devices/) | `devices.classes.device` | [DeviceClass reference](/docs/rules/enforcement/devices/#reference) |
 
 To disallow CIDR-based ingress and egress grants in every namespace of a Tenant:
 

@@ -284,3 +284,16 @@ cooldown
 lookups
 oversized
 resyncs
+CSI
+CronJobs
+StatefulSet
+VolumeAttributesClass
+VolumeAttributesClasses
+VolumeGroupSnapshot
+VolumeSnapshot
+VolumeSnapshotClass
+VolumeSnapshotClasses
+VolumeSnapshots
+storageclasses
+volumeattributesclasses
+volumesnapshotclasses

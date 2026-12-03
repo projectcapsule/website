@@ -6,12 +6,12 @@ description: >
 ---
 
 Device mutations configure DRA class defaults under
-`spec.rules[].mutate[].devices.class`. They fill missing class names when a
+`spec.rules[].mutate[].devices.classes.device`. They fill missing class names when a
 ResourceClaim or ResourceClaimTemplate is created in a selected Tenant namespace.
 
 | Mutation | Resources | Operations |
 |---|---|---|
-| [`devices.class`](#default-class) | `resource.k8s.io/v1` and `resource.k8s.io/v1beta2` ResourceClaims and ResourceClaimTemplates | Main-resource `CREATE` only. |
+| [`devices.classes.device`](#default-class) | `resource.k8s.io/v1` and `resource.k8s.io/v1beta2` ResourceClaims and ResourceClaimTemplates | Main-resource `CREATE` only. |
 
 Use [namespace selection](/docs/tenants/rules/) to give namespaces within one
 Tenant different defaults. [Audience](/docs/rules/#audience) and
@@ -19,9 +19,11 @@ Tenant different defaults. [Audience](/docs/rules/#audience) and
 apply. Defaults remain subject to
 [DeviceClass enforcement](/docs/rules/enforcement/devices/).
 
-## Default class
+## Classes
 
-`devices.class` supplies a default for every existing `exactly` request and
+### Default class
+
+`devices.classes.device` supplies a default for every existing `exactly` request and
 every `firstAvailable` alternative whose `deviceClassName` is omitted, `null`,
 or the empty string. Explicit non-empty class names are always retained.
 
@@ -45,26 +47,30 @@ spec:
       mutate:
         - action: merge
           devices:
-            class: "{{ .tenant.metadata.name }}-gpu"
+            classes:
+              device: "{{ .tenant.metadata.name }}-gpu"
       enforce:
         action: allow
         devices:
           classes:
-            - exact:
-                - solar-gpu
-                - solar-gpu-h100
+            device:
+              - exact:
+                  - solar-gpu
+                  - solar-gpu-h100
     - namespaceSelector:
         matchLabels:
           device-profile: fpga
       mutate:
         - devices:
-            class: solar-fpga
+            classes:
+              device: solar-fpga
       enforce:
         action: allow
         devices:
           classes:
-            - exact:
-                - solar-fpga
+            device:
+              - exact:
+                  - solar-fpga
 ```
 
 The first default uses the shared
@@ -99,10 +105,10 @@ Capsule supplies `spec.devices.requests[0].exactly.deviceClassName: solar-gpu`.
 For a ResourceClaimTemplate, place the same requests under
 `spec.spec.devices.requests`.
 
-### Merge behavior and order
+#### Merge behavior and order
 
-`merge` is the only supported action for `devices.class`, and is the default
-when `action` is omitted. A mutation entry supplying `devices.class` with
+`merge` is the only supported action for `devices.classes.device`, and is the default
+when `action` is omitted. A mutation entry supplying `devices.classes.device` with
 `action: replace` is rejected. Keep it in a separate entry from other properties
 that require replacement.
 
@@ -112,7 +118,7 @@ that require replacement.
 | Explicit non-empty class name | Preserved, even when it differs from the default. Class enforcement can still reject it. |
 | Mixture of empty and explicit names in `firstAvailable` | Empty names are filled independently; explicit alternatives and their order are preserved. |
 | Missing device requests, or a request with neither `exactly` nor `firstAvailable` | No request structure is created. Kubernetes validation still applies. |
-| Omitted or `null` `devices.class` | Supplies no default. An entry must supply some mutation property to be valid. |
+| Omitted or `null` `devices.classes.device` | Supplies no default. An entry must supply some mutation property to be valid. |
 | Empty `devices: {}` | Supplies no change and is invalid as the only property in a mutation entry. |
 | Configured class value `""` or an invalid class name | Invalid configuration. |
 
@@ -125,7 +131,7 @@ defaults. A false condition skips the entry. A caller excluded by an audience
 receives no default from that entry. With no audience, defaults apply to every
 caller, including controllers; all explicit class names remain unchanged.
 
-### Scope and enforcement
+#### Scope and enforcement
 
 Defaulting neither creates a DeviceClass nor verifies that it exists. Provision
 the classes and DRA driver needed for allocation. Selector-based enforcement and
