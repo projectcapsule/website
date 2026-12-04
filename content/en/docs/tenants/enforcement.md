@@ -376,7 +376,7 @@ See [Kubernetes documentation](https://kubernetes.io/docs/concepts/scheduling-ev
 
 For namespace-specific profiles, configure
 [DeviceClass rules](/docs/rules/enforcement/devices/) under
-`spec.rules[].enforce.devices.classes`. These rules support exact names, name
+`spec.rules[].enforce.devices.classes.device`. These rules support exact names, name
 expressions, and selectors on DeviceClass labels.
 
 The existing `spec.deviceClasses` setting below applies across the Tenant and
@@ -1100,6 +1100,14 @@ Error from server: error when creating "/tmp/pvc.yaml": admission webhook "pvc.c
 
 ### StorageClasses
 
+The fields in this section describe the existing Tenant-wide API. For the
+unreleased rules API, configure restrictions for selected namespaces with
+[`enforce.storage.classes.storage`](/docs/rules/enforcement/storage/#storageclasses)
+and defaults with
+[`mutate[].storage.classes.storage`](/docs/rules/mutate/storage/#storageclass).
+Rules can give namespaces in one Tenant different storage profiles. Existing
+Tenant-wide class restrictions remain an additional boundary.
+
 Persistent storage infrastructure is provided to `Tenants`. Different types of storage requirements, with different levels of QoS, eg. SSD versus HDD, are available for different tenants according to the `Tenant`'s profile. To meet these different requirements, Bill, the cluster admin can provision different `StorageClasses` and assign them to the tenant:
 
 ```yaml
@@ -1181,7 +1189,17 @@ volumeBindingMode: WaitForFirstConsumer
 EOF
 ```
 
-If a `PersistentVolumeClaim` has no value for `spec.storageClassName` the `tenant-default` value will be used on new `PersistentVolumeClaim` resources.
+The legacy default is used on new PVCs without a class and takes precedence
+over a class marked as the global StorageClass default. An explicit different
+non-default class is preserved and still checked against the Tenant's allowed
+classes. This legacy behavior differs from rule mutation `merge`, which
+preserves a native default already present in the admission request.
+
+When the effective namespace profile for the requesting audience configures a
+`storage.classes.storage` mutation, that profile owns defaulting instead of the
+legacy default. Conditions still control whether each mutation executes; a false
+condition does not restore the legacy fallback. See
+[legacy default precedence](/docs/rules/mutate/storage/#legacy-tenant-defaults).
 
 ## Images
 

@@ -7,7 +7,7 @@ description: >
 
 Use `spec.rules[].mutate` to set resource properties during admission. It is an
 ordered list of entries, each with an optional `action` and a typed resource
-block. [`ingress.class`](/docs/rules/mutate/ingress/#classes) defaults or replaces
+block. [`ingress.classes`](/docs/rules/mutate/ingress/#classes) defaults or replaces
 class references on Ingress and Gateway creation and updates.
 [`ingress.listenerSets.parentRef`](/docs/rules/mutate/ingress/#listenersets) supplies
 Gateway references on ListenerSet creation and updates. `workloads` applies to Pods on creation;
@@ -20,6 +20,9 @@ locations, with `pod` including all container groups.
 `mutate` and [`enforce`](/docs/rules/enforcement/) are sibling keys. Mutation
 changes the resource; enforcement validates the result. Either can be used alone,
 and mutated values remain subject to applicable enforcement policies.
+
+[Storage class mutations](/docs/rules/mutate/storage/) set PVC and dynamic snapshot
+class names on creation.
 
 [DeviceClass defaults](/docs/rules/mutate/devices/) fill missing class names on
 ResourceClaim and ResourceClaimTemplate creation in selected namespaces.
@@ -76,7 +79,8 @@ combined. Scalar settings such as `security.hostUsers`, `security.readOnlyRootFi
 [`registries.imagePullPolicy`](/docs/rules/mutate/workloads/#image-pull-policy)
 overwrite selected values with either action.
 [`classes.priority`](/docs/rules/mutate/workloads/#priority-class) is assigned by
-merge only when the Pod has no priority class of its own, and by replace always.
+merge only when the Pod has no class at admission, and by replace always.
+A native global default already present is retained by merge.
 [Ingress and Gateway class names](/docs/rules/mutate/ingress/#class-merge-and-replace)
 are scalar defaults: merge preserves a non-empty class, while replace sets the
 configured name on every matching write.
@@ -94,7 +98,7 @@ only merge: they fill missing class names and preserve every explicit name.
 | Empty `placement.nodeSelector`, `placement.tolerations`, `placement.topologySpreadConstraints`, `placement.affinity`, or `registries.imagePullSecrets` with `replace` | Clear that property. |
 | Empty `placement: {}`, `security: {}`, `registries: {}`, `classes: {}`, `ingress: {}`, `ingress.listenerSets: {}`, or `devices: {}` | Supply no changes; another mutation property must be supplied. |
 | Empty `ingress.listenerSets.parentRef: {}` | Invalid: `name` is required. |
-| Empty `ingress.class: ""`, or `ingress.types` without a non-empty `ingress.class` | Invalid: configure the class name and its target kinds together. |
+| Empty class assignment such as `ingress.classes.ingress: ""` or `storage.classes.storage: ""` | Invalid: supply a non-empty class name. The family selects the resource; no class target list is needed. |
 | `security.hostUsers: false` or `security.readOnlyRootFilesystem: false` | Set an explicit Boolean value; `false` is not an omission. |
 
 For example, this clears node selectors and affinity while retaining tolerations

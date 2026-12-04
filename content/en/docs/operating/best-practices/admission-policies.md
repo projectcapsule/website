@@ -14,54 +14,29 @@ When a Pod controller which can run multiple replicas is subject to an active Po
   {{% tab header="**Engines**:" disabled=true /%}}
   {{< tab header="Kyverno" >}}
 ---
-apiVersion: kyverno.io/v1
-kind: ClusterPolicy
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
 metadata:
   name: pdb-cnpg-cluster-validation
-  annotations:
-    policies.kyverno.io/title: Check PodDisruptionBudget minAvailable for cnpgCluster
-    policies.kyverno.io/category: Other
-    kyverno.io/kyverno-version: 1.9.0
-    kyverno.io/kubernetes-version: "1.24"
-    policies.kyverno.io/subject: PodDisruptionBudget, Cluster
-    policies.kyverno.io/description: >-
-      When a Pod controller which can run multiple replicas is subject to an active PodDisruptionBudget,
-      if the replicas field has a value equal to the minAvailable value of the PodDisruptionBudget
-      it may prevent voluntary disruptions including Node drains which may impact routine maintenance
-      tasks and disrupt operations. This policy checks incoming CNPG Clusters and their .spec.enablePDB setting.
 spec:
-  validationFailureAction: Enforce
-  background: false
-  rules:
-    - name: pdb-cnpg-cluster-validation
-      match:
-        any:
-          - resources:
-              kinds:
-                - postgresql.cnpg.io/v1/Cluster
-              namespaceSelector:
-                matchExpressions:
-                - key: capsule.clastix.io/tenant
-                  operator: Exists
-      preconditions:
-        any:
-        - key: "{{request.operation || 'BACKGROUND'}}"
-          operator: AnyIn
-          value:
-          - CREATE
-          - UPDATE
-      validate:
-        message: >-
-          Set `.spec.enablePDB` to `false` for CNPG Clusters when the number of instances is lower than 2.
-        deny:
-          conditions:
-            all:
-              - key: "{{request.object.spec.enablePDB }}"
-                operator: Equals
-                value: true
-              - key: "{{request.object.spec.instances }}"
-                operator: LessThan
-                value: 2{{< /tab >}}
+  validationActions: [Deny]
+  evaluation:
+    background:
+      enabled: false
+  matchConstraints:
+    namespaceSelector:
+      matchExpressions:
+        - key: capsule.clastix.io/tenant
+          operator: Exists
+    resourceRules:
+      - apiGroups: ["postgresql.cnpg.io"]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["clusters"]
+  validations:
+    - expression: >-
+        object.spec.?enablePDB.orValue(false) == false || object.spec.?instances.orValue(1) >= 2
+      message: "Set `.spec.enablePDB` to `false` for CNPG Clusters when the number of instances is lower than 2."{{< /tab >}}
   {{< tab header="VAP" >}}
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicy
@@ -109,162 +84,128 @@ Often when working in multi-tenant environments, you want to ensure that tenants
   {{% tab header="**Engines**:" disabled=true /%}}
   {{< tab header="Kyverno" >}}
 ---
-apiVersion: kyverno.io/v1
-kind: ClusterPolicy
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
 metadata:
   name: certificates-only-local-issuer
 spec:
-  validationFailureAction: Enforce
-  background: true
-  rules:
-    - name: deny-clusterissuer-in-certificates
-      match:
-        any:
-          - resources:
-              kinds:
-                - cert-manager.io/v1/Certificate
-              namespaceSelector:
-                matchExpressions:
-                - key: capsule.clastix.io/tenant
-                  operator: Exists
-      validate:
-        message: "Certificates must not reference ClusterIssuers; use a namespaced Issuer in the same namespace."
-        deny:
-          conditions:
-            any:
-              - key: "{{ request.object.spec.issuerRef.kind || 'Issuer' }}"
-                operator: Equals
-                value: "ClusterIssuer"
-
-    - name: deny-cross-namespace-issuerref-in-certificates
-      match:
-        any:
-          - resources:
-              kinds:
-                - cert-manager.io/v1/Certificate
-      validate:
-        message: "Certificates must reference an Issuer in the same namespace (spec.issuerRef.namespace must be empty or equal to the Certificate namespace)."
-        deny:
-          conditions:
-            any:
-              # If issuerRef.namespace is set and differs from the Certificate namespace -> deny
-              - key: "{{request.object.spec.issuerRef.namespace || '' }}"
-                operator: NotEquals
-                value: ""
-                # AND also not equal to request namespace
-              - key: "{{ request.object.spec.issuerRef.namespace || request.namespace  }}"
-                operator: NotEquals
-                value: "{{ request.namespace }}"{{< /tab >}}
+  validationActions: [Deny]
+  evaluation:
+    background:
+      enabled: true
+  matchConstraints:
+    namespaceSelector:
+      matchExpressions:
+        - key: capsule.clastix.io/tenant
+          operator: Exists
+    resourceRules:
+      - apiGroups: ["cert-manager.io"]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["certificates"]
+  validations:
+    - expression: object.spec.issuerRef.?kind.orValue('Issuer') != 'ClusterIssuer'
+      message: "Certificates must not reference ClusterIssuers; use a namespaced Issuer in the same namespace."
+    - expression: object.spec.issuerRef.?namespace.orValue(object.metadata.namespace) == object.metadata.namespace
+      message: "Certificates must reference an Issuer in the same namespace (spec.issuerRef.namespace must be empty or equal to the Certificate namespace)."{{< /tab >}}
 {{% /tabpane %}}
 
 ### Deny ClusterIssuer in Gateways
 
 Deny to usage of ClusterIssuers in Gateways by checking for the `cert-manager.io/cluster-issuer` annotation. This ensures that tenants use namespaced issuer mechanisms instead.
 
-This requires extra permissions to allow Kyverno to read Gateway resources:
+The policy is evaluated at admission. To also scan existing Gateways, enable `evaluation.background` and allow the Kyverno reports controller to read Gateways:
 
 ```yaml
-admissionController:
+reportsController:
   rbac:
     clusterRole:
       extraResources:
-       - apiGroups: ["gateway.networking.k8s.io"]
-         resources: ["*"]
-         verbs: ["get", "list", "watch"]
+        - apiGroups: ["gateway.networking.k8s.io"]
+          resources: ["gateways"]
+          verbs: ["get", "list", "watch"]
 ```
 
 {{% tabpane lang="yaml" %}}
   {{% tab header="**Engines**:" disabled=true /%}}
   {{< tab header="Kyverno" >}}
 ---
-apiVersion: kyverno.io/v1
-kind: ClusterPolicy
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
 metadata:
   name: gateways-deny-cluster-issuer-annotation
 spec:
-  validationFailureAction: Enforce
-  background: false
-  rules:
-    - name: deny-cert-manager-cluster-issuer-annotation
-      match:
-        any:
-          - resources:
-              kinds:
-                - gateway.networking.k8s.io/v1/Gateway
-              namespaceSelector:
-                matchExpressions:
-                - key: capsule.clastix.io/tenant
-                  operator: Exists
-      validate:
-        message: "Gateways must not use cert-manager.io/cluster-issuer; use namespaced issuer mechanisms instead."
-        deny:
-          conditions:
-            any:
-              - key: "{{ request.object.metadata.annotations.\"cert-manager.io/cluster-issuer\" || '' }}"
-                operator: NotEquals
-                value: ""{{< /tab >}}
+  validationActions: [Deny]
+  evaluation:
+    background:
+      enabled: false
+  matchConstraints:
+    namespaceSelector:
+      matchExpressions:
+        - key: capsule.clastix.io/tenant
+          operator: Exists
+    resourceRules:
+      - apiGroups: ["gateway.networking.k8s.io"]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["gateways"]
+  validations:
+    - expression: object.metadata.?annotations[?'cert-manager.io/cluster-issuer'].orValue('') == ''
+      message: "Gateways must not use cert-manager.io/cluster-issuer; use namespaced issuer mechanisms instead."{{< /tab >}}
 {{% /tabpane %}}
 
 ### Selective ClusterIssuers
 
-Allow certain ClusterIssuers within Tenants:
+Allow certain ClusterIssuers within Tenants. The policy reads the ClusterIssuer, so Kyverno needs read access to ClusterIssuers:
+
+```yaml
+admissionController:
+  rbac:
+    clusterRole:
+      extraResources:
+        - apiGroups: ["cert-manager.io"]
+          resources: ["clusterissuers"]
+          verbs: ["get", "list", "watch"]
+```
 
 {{% tabpane lang="yaml" %}}
   {{% tab header="**Engines**:" disabled=true /%}}
   {{< tab header="Kyverno" >}}
 ---
-apiVersion: kyverno.io/v1
-kind: ClusterPolicy
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
 metadata:
   name: certificates-restrict-clusterissuer-by-tenant-label
 spec:
-  validationFailureAction: Enforce
-  background: true
-  rules:
-    - name: allow-clusterissuer-only-when-managed-by-matches
-      match:
-        any:
-          - resources:
-              kinds:
-                - cert-manager.io/v1/Certificate
-              namespaceSelector:
-                matchExpressions:
-                  - key: capsule.clastix.io/tenant
-                    operator: Exists
-      context:
-        - name: certManagedBy
-          variable:
-            jmesPath: request.object.metadata.labels."capsule.clastix.io/managed-by" || ''
-        - name: clusterIssuerManagedBy
-          apiCall:
-            urlPath: /apis/cert-manager.io/v1/clusterissuers/{{ request.object.spec.issuerRef.name }}
-            jmesPath: metadata.labels."company.com/tenant" || ''
-            default: ""
-      preconditions:
-        all:
-          - key: "{{ request.object.spec.issuerRef.kind || 'Issuer' }}"
-            operator: Equals
-            value: ClusterIssuer
-          - key: "{{request.operation || 'BACKGROUND'}}"
-            operator: AnyIn
-            value:
-            - CREATE
-            - UPDATE
-      validate:
-        message: >-
-          ClusterIssuer is only allowed when the Certificate label
-          capsule.clastix.io/managed-by ({{certManagedBy}}) matches the referenced ClusterIssuer label
-          company.com/tenant ({{clusterIssuerManagedBy}}).
-        deny:
-          conditions:
-            any:
-              - key: "{{certManagedBy}}"
-                operator: Equals
-                value: ""
-              - key: "{{clusterIssuerManagedBy}}"
-                operator: Equals
-                value: ""
-              - key: "{{certManagedBy}}"
-                operator: NotEquals
-                value: "{{clusterIssuerManagedBy}}"{{< /tab >}}
+  validationActions: [Deny]
+  evaluation:
+    background:
+      enabled: false
+  matchConstraints:
+    namespaceSelector:
+      matchExpressions:
+        - key: capsule.clastix.io/tenant
+          operator: Exists
+    resourceRules:
+      - apiGroups: ["cert-manager.io"]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["certificates"]
+  matchConditions:
+    - name: uses-clusterissuer
+      expression: object.spec.issuerRef.?kind.orValue('Issuer') == 'ClusterIssuer'
+  variables:
+    - name: certManagedBy
+      expression: object.metadata.?labels[?'capsule.clastix.io/managed-by'].orValue('')
+    - name: clusterIssuerManagedBy
+      expression: >-
+        dyn(resource.Get("cert-manager.io/v1", "clusterissuers", "", object.spec.issuerRef.name))
+          .?metadata.labels[?'company.com/tenant'].orValue('')
+  validations:
+    - expression: >-
+        variables.certManagedBy != '' && variables.clusterIssuerManagedBy != '' &&
+        variables.certManagedBy == variables.clusterIssuerManagedBy
+      messageExpression: >-
+        'ClusterIssuer is only allowed when the Certificate label capsule.clastix.io/managed-by (' + variables.certManagedBy +
+        ') matches the referenced ClusterIssuer label company.com/tenant (' + variables.clusterIssuerManagedBy + ').'{{< /tab >}}
 {{% /tabpane %}}

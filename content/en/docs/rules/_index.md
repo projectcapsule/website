@@ -69,8 +69,8 @@ rewritten. Other Pod updates, deletes, and subresources do not run workload
 mutations. Rule or namespace-label changes affect new Pods and new ephemeral
 containers within the property's supported scope.
 
-`mutate[].ingress.class` applies to the Ingress and Gateway kinds selected by
-`mutate[].ingress.types` on main-resource creation and updates. Gateway API v1
+`mutate[].ingress.classes.ingress` and `mutate[].ingress.classes.gateway` select
+the corresponding resource kind on main-resource creation and updates. Gateway API v1
 is the primary API; served `v1beta1` Gateway requests receive the same class
 rules for compatibility. See [class mutations](/docs/rules/mutate/ingress/#classes).
 
@@ -80,6 +80,11 @@ Other kinds, deletes, and subresource updates are skipped. Rule and namespace-la
 changes affect subsequent admissions without reconciling existing ListenerSets.
 See [Ingress mutations](/docs/rules/mutate/ingress/) for merge, replacement, and
 Gateway attachment semantics.
+
+[Storage class mutations](/docs/rules/mutate/storage/) apply to PVCs and dynamic
+VolumeSnapshots on creation. [Device class mutations](/docs/rules/mutate/devices/)
+apply to ResourceClaims and ResourceClaimTemplates on creation. These families
+select their native resources without target lists.
 
 Each rule supports up to 64 mutation entries. Placement mutations do not
 accumulate duplicate entries when admission is reinvoked.
@@ -274,8 +279,9 @@ preserving custom scheduler names.
 ### Enforcement conditions
 
 `enforce.conditions` applies to every applicable policy in the enforcement
-block. For ingress policies, the conditions are evaluated only when the incoming
-resource kind is selected by `ingress.types`. Metadata policies can inspect the
+block. Ingress hostname conditions use the kinds selected by `ingress.types`;
+class conditions use the configured `classes.ingress` or `classes.gateway` family.
+Metadata policies can inspect the
 full resource, including its `spec` or `data`.
 
 For [storage volume rules](/docs/rules/enforcement/storage/), `object` is the

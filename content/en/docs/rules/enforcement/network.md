@@ -1492,9 +1492,9 @@ names and ListenerSet Gateway references.
 
 ### Ingress Types {#ingress-types}
 
-The `types` list selects the resource kinds evaluated by the rule. Configure at
-least one type together with `hostnames`, `classes`, or both. A rule with only
-`types`, or with matchers but no `types`, is rejected at admission.
+The `types` list selects resource kinds for hostname checks. Configure it with
+`hostnames`. Class policies select their kinds independently through
+`classes.ingress` and `classes.gateway`, and need no `types` list.
 
 Capsule supports the following resource types and hostname fields:
 
@@ -1518,17 +1518,17 @@ in the table use `v1`.
 ### Classes {#classes}
 
 Configure class restrictions under `spec.rules[].enforce.ingress.classes`.
-The selected resource kind determines which class reference is checked:
+Use `classes.ingress` for IngressClass matchers and `classes.gateway` for
+GatewayClass matchers. Each is an independent list:
 
 | Type | Class object | Evaluated fields |
 |---|---|---|
 | `Ingress` | `networking.k8s.io/v1` IngressClass | `spec.ingressClassName` and the legacy `kubernetes.io/ingress.class` annotation, when present |
 | `Gateway` | `gateway.networking.k8s.io/v1` GatewayClass | `spec.gatewayClassName` |
 
-At least one of `Ingress` or `Gateway` must appear in `types` when `classes`
-is configured. Class checks apply only to those two kinds. Other selected
-kinds can still receive hostname checks from the same rule. A classes-only
-rule imposes no hostname restriction.
+Class checks apply to their named family without a `types` list. Other kinds
+can receive hostname checks through `types` and `hostnames` in the same rule.
+A classes-only rule imposes no hostname restriction.
 
 #### Class matching
 
@@ -1538,15 +1538,16 @@ Each entry supports these fields:
 |---|---|
 | `exact` | Match one of the listed class names. |
 | `exp` | Match the class name with a regular expression. Use `^` and `$` to match the complete name. |
-| `matchLabels` | Match labels on the referenced IngressClass or GatewayClass. |
-| `matchExpressions` | Match label expressions on the referenced class object. |
+| `selector.matchLabels` | Match labels on the referenced IngressClass or GatewayClass. |
+| `selector.matchExpressions` | Match label expressions on the referenced class object. |
+| `negate` | Invert the combined exact/exp name match, independently of the selector. Requires a name criterion. |
 
 Entries are alternatives: any matching entry satisfies that rule. Within an
 entry, an exact name, regular expression, or matching label selector is also
-sufficient. For example, combining `exact` and `matchLabels` accepts the named
-class even if its labels do not match. The `matchLabels` and `matchExpressions`
-fields together form one Kubernetes label selector, whose requirements must all
-match. Class entries have no `negate` field.
+sufficient. For example, combining `exact` and `selector` accepts the named
+class even if its labels do not match. The `selector.matchLabels` and `selector.matchExpressions`
+fields form one Kubernetes label selector, whose requirements must all match.
+An omitted selector supplies no criterion; `selector: {}` matches every existing class.
 
 Selectors inspect the **class object's labels**, independently of labels on the
 Ingress, Gateway, or namespace. Keep permission to change class labels with the
@@ -1575,19 +1576,26 @@ spec:
       enforce:
         action: allow
         ingress:
-          types: [Ingress, Gateway]
           classes:
-            - exact: [internal]
-            - exp: '^internal-[a-z0-9-]+$'
-            - matchLabels:
-                env: customer
+            ingress:
+              - exact: [internal]
+              - exp: '^internal-[a-z0-9-]+$'
+              - selector:
+                  matchLabels:
+                    env: customer
+            gateway:
+              - exact: [internal]
+              - exp: '^internal-[a-z0-9-]+$'
+              - selector:
+                  matchLabels:
+                    env: customer
 ```
 
 A reference is allowed if its name is `internal`, its name matches the
 expression, or its class object has the label `env: customer`. The name
 `internal` identifies an IngressClass for an Ingress and a GatewayClass for a
-Gateway; these are separate class objects. Use separate rules with different
-`types` when the kinds need different class policies.
+Gateway; these are separate class objects. Configure their family lists
+independently when the kinds need different policies.
 
 For example, this Gateway uses an allowed class name in a namespace already
 owned by `solar` and labeled `exposure: private`:

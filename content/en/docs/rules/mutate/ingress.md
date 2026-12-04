@@ -12,7 +12,7 @@ in selected Tenant namespaces.
 
 | Mutation | Resource | Field | Operations |
 |---|---|---|---|
-| [`types` and `class`](#classes) | `networking.k8s.io/v1` Ingress or `gateway.networking.k8s.io/v1` Gateway | `spec.ingressClassName` or `spec.gatewayClassName` | Main-resource `CREATE` and `UPDATE` |
+| [`classes.ingress` and `classes.gateway`](#classes) | `networking.k8s.io/v1` Ingress or `gateway.networking.k8s.io/v1` Gateway | `spec.ingressClassName` or `spec.gatewayClassName` | Main-resource `CREATE` and `UPDATE` |
 | [`listenerSets.parentRef`](#parent-reference) | `gateway.networking.k8s.io/v1` ListenerSet | `spec.parentRef` | Main-resource `CREATE` and `UPDATE` |
 
 **Gateway API v1 is the primary supported API.** All Gateway API examples here
@@ -22,21 +22,18 @@ reference mutation uses the `v1` API.
 
 ## Classes {#classes}
 
-Configure `ingress.types` together with `ingress.class` to set a class name:
+Configure independent class name strings under `ingress.classes`:
 
 | Field | Behavior |
 |---|---|
-| `types` | Required with `class`. Select `Ingress`, `Gateway`, or both. |
-| `class` | Required with `types`. A non-empty class name, optionally using Tenant/Namespace rule templates. |
+| `classes.ingress` | Set Ingress `spec.ingressClassName`. |
+| `classes.gateway` | Set Gateway `spec.gatewayClassName`. |
 
-For an Ingress, Capsule sets `spec.ingressClassName`. For a Gateway, it sets
-`spec.gatewayClassName`. These mutations apply on main-resource creation and
-updates. Deletes and status or other subresource updates are skipped.
-
-The `types` field selects the resources for the `class` mutation.
-`listenerSets.parentRef` selects ListenerSets independently and does not use
-this list. Use separate entries to give Ingresses and Gateways different class
-names or mutation actions.
+Each name must be non-empty and may use Tenant/Namespace rule templates.
+No mutation `types` list is needed. Both families may be set in the same entry;
+use separate entries when they need different actions. Mutations apply on
+main-resource creation and updates. Deletes and subresource updates are skipped.
+`listenerSets.parentRef` configures ListenerSets independently.
 
 ### Default classes by namespace profile
 
@@ -60,27 +57,33 @@ spec:
       mutate:
         - action: merge
           ingress:
-            types: [Ingress, Gateway]
-            class: internal
+            classes:
+              ingress: internal
+              gateway: internal
       enforce:
         action: allow
         ingress:
-          types: [Ingress, Gateway]
           classes:
-            - exact: [internal, custom]
+            ingress:
+              - exact: [internal, custom]
+            gateway:
+              - exact: [internal, custom]
     - namespaceSelector:
         matchLabels:
           exposure: public
       mutate:
         - ingress:
-            types: [Ingress, Gateway]
-            class: public
+            classes:
+              ingress: public
+              gateway: public
       enforce:
         action: allow
         ingress:
-          types: [Ingress, Gateway]
           classes:
-            - exact: [public]
+            ingress:
+              - exact: [public]
+            gateway:
+              - exact: [public]
 ```
 
 In a private namespace, a class that is still absent or empty when mutation
@@ -114,8 +117,9 @@ To set a class regardless of an existing choice, use `replace`:
 mutate:
   - action: replace
     ingress:
-      types: [Ingress, Gateway]
-      class: internal
+      classes:
+        ingress: internal
+        gateway: internal
 ```
 
 Replacement synchronizes an existing `kubernetes.io/ingress.class` annotation;
@@ -131,12 +135,11 @@ Class names support Tenant/Namespace rule templates. For example:
 ```yaml
 mutate:
   - ingress:
-      types: [Gateway]
-      class: "{{ .tenant.metadata.name }}-edge"
+      classes:
+        gateway: "{{ .tenant.metadata.name }}-edge"
 ```
 
-The rendered class name must be a valid DNS subdomain. Configure `types` and
-`class` together; an empty class name is invalid.
+The rendered class name must be a valid DNS subdomain; an empty name is invalid.
 
 Entries run in their effective order. The first matching merge supplies a
 missing class; later merges preserve it. A later replacement can override it.

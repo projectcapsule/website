@@ -2,10 +2,15 @@
 title: Storage
 weight: 6
 description: >
-  Default PersistentVolume isolation and additional volume access through namespace rules.
+  Restrict storage class references and control PersistentVolume access through namespace rules.
 ---
 
 Storage enforcement is configured under `spec.rules[].enforce.storage`.
+Use [class policies](#classes) to restrict StorageClass, VolumeAttributesClass,
+and VolumeSnapshotClass references independently in each namespace profile.
+[Storage mutations](/docs/rules/mutate/storage/) supply or replace class names
+before enforcement. Rules-based class policies are unreleased and require the
+corresponding development controller and CRDs.
 [Persistent Volumes](#persistent-volumes) covers default Tenant isolation and
 [additional volume access](#volumes) for PVs without a Tenant label.
 
@@ -15,11 +20,13 @@ Rules use the shared [namespace selection](/docs/tenants/rules/),
 [actions and order](/docs/rules/enforcement/#action).
 See [Reference](#reference) for a complete Tenant example.
 
+
+
 ## Rule Composition
 
 ### Actions and order
 
-Storage rules use the existing ordered action evaluation, but affect only
+The `storage.volumes` rules below use ordered action evaluation for
 additional access to PVs without a Tenant label:
 
 | Action | Effect on additional access |
@@ -58,6 +65,164 @@ PVC selector mutation runs only on creation. All updates preserve the existing
 selector, including updates while the claim is still Pending. The PV ownership
 check still applies when an unbound PVC is updated to reference a volume. See
 [PVC selectors and dynamic provisioning](#pvc-selectors-and-dynamic-provisioning).
+
+## Classes
+
+Each class family has its own list of matchers. No `storage.targets` list is
+needed: the family identifies the reference being checked.
+
+| Field under `enforce.storage` | Class resource | Reference |
+|---|---|---|
+| `classes.storage` | `storage.k8s.io/v1` StorageClass | PVC `spec.storageClassName` and the legacy `volume.beta.kubernetes.io/storage-class` annotation. |
+| `classes.attributes` | VolumeAttributesClass in a served `storage.k8s.io/v1` or `v1beta1` API | PVC `spec.volumeAttributesClassName`. |
+| `classes.snapshot` | `snapshot.storage.k8s.io/v1` VolumeSnapshotClass | VolumeSnapshot `spec.volumeSnapshotClassName`. |
+
+StorageClass and VolumeAttributesClass policies also check references in
+StatefulSet claim templates and generic ephemeral volume claim templates in
+Pods and native Pod controllers, including CronJobs. These checks use the
+identity submitting the template; controllers creating the resulting PVCs also
+receive the current namespace policy. They do not change class names in templates.
+
+### Class matching
+
+The same matcher is used by workload, ingress, device, and storage class rules:
+
+| Field | Meaning |
+|---|---|
+| `exact` | Match one of the listed class names. |
+| `exp` | Match the name with a regular expression. Use `^` and `$` to match the entire name. |
+| `negate` | Invert the combined exact/exp name match. Requires a name criterion and does not invert the selector. |
+| `selector` | A Kubernetes label selector on the referenced class object. |
+
+Entries are alternatives, and the name and selector criteria within an entry
+are alternatives too. `exact: [gold]` together with a selector accepts `gold`
+even if its labels do not match. Requirements within a selector are combined.
+
+An omitted or `null` selector supplies no label criterion; `selector: {}`
+explicitly matches every existing class. Class selectors do not inspect the PVC,
+snapshot, or namespace labels. Administrators must control the class labels
+used by a policy. Name matches do not require a class lookup. If selector
+enforcement needs a class that is missing or cannot be read, admission fails.
+An audit-only selector does not grant access to an unresolved class.
+
+Each family allows at most 64 entries, each exact-name list at most 64 names,
+and each expression at most 4096 characters. Empty matchers and explicit empty
+class lists are invalid. Omit a family to impose no restriction for it.
+
+### Class actions and order
+
+| Action | Effect on each referenced class |
+|---|---|
+| `allow` | Establish an allow-list. A reference without a matching allow/deny decision is rejected when an applicable allow-list exists. |
+| `deny` (default) | Reject a matching reference. A later matching allow can override this decision. |
+| `audit` | Emit `NamespaceRuleAudit` events for matches; never grant access or satisfy an allow-list. Dry runs emit no events. |
+
+The last matching allow or deny wins for each class reference. All applicable
+class families and other admission policies must pass independently. Namespace
+selection, audiences, and enforcement conditions use the shared rules behavior.
+Keep conditions that inspect the `volume` variable in a separate PV access rule;
+class checks see `volume: null`.
+
+### StorageClasses {#storageclasses}
+
+Allow a namespace profile to use `gold` or a class labeled `tier: customer`:
+
+```yaml
+apiVersion: capsule.clastix.io/v1beta2
+kind: Tenant
+metadata:
+  name: solar
+spec:
+  owners:
+    - kind: User
+      name: solar-owner
+  rules:
+    - namespaceSelector:
+        matchLabels:
+          storage-profile: customer
+      enforce:
+        action: allow
+        storage:
+          classes:
+            storage:
+              - exact: [gold]
+              - selector:
+                  matchLabels:
+                    tier: customer
+```
+
+In a selected namespace, a PVC naming `gold` is allowed. A PVC naming `bronze`
+whose class lacks that label is denied. Namespaces without the profile label
+receive no restriction from this rule; other Tenants use their own profiles.
+Protect profile labels when tenant users must not change their assigned policy.
+
+A non-empty class reference is checked on creation and when it changes. This
+includes a late Kubernetes assignment from an omitted class to a named class.
+Both the native field and a distinct non-empty legacy annotation must pass.
+Metadata, status, resize, and other writes that retain the reference do not
+reauthorize it. Policy changes do not revoke an existing binding.
+
+An explicit `storageClassName: ""` opts out of provisioning and has no class to
+match. An explicit empty legacy class annotation also opts out. An omitted or
+`null` field with no annotation is unresolved: an applicable allow or deny class
+rule rejects it rather than allowing a controller to choose an unchecked class
+later. Use a [StorageClass mutation](/docs/rules/mutate/storage/#storageclass)
+or supply a class. Native defaults already present at admission are checked.
+Audit-only rules report unresolved references without requiring a class.
+
+Existing `Tenant.spec.storageClasses` restrictions remain an additional
+Tenant-wide boundary. An allow rule does not override them. Available classes
+are determined by the namespace profile, not a new Tenant-wide availability list.
+
+### VolumeAttributesClasses {#volumeattributesclasses}
+
+Use `classes.attributes` for attributes class references:
+
+```yaml
+rules:
+  - enforce:
+      action: allow
+      storage:
+        classes:
+          attributes:
+            - exact: [fast, balanced]
+            - selector:
+                matchLabels:
+                  tier: customer
+```
+
+Omitted, `null`, and empty names are not checked. On PVC update, new requested
+names are checked; restoring `status.currentVolumeAttributesClassName` cancels
+a modification and does not request a new class. Metadata, status, resize, and
+unchanged references are skipped. The served VolumeAttributesClass API and a
+CSI driver supporting volume modification must be available to use this feature.
+
+### VolumeSnapshotClasses {#volumesnapshotclasses}
+
+Use `classes.snapshot` for snapshot class references:
+
+```yaml
+rules:
+  - enforce:
+      action: allow
+      storage:
+        classes:
+          snapshot:
+            - exact: [daily-backups]
+```
+
+Install the CSI snapshot APIs and controller separately. Main-resource creation
+and class changes are checked. A dynamic snapshot needs a non-empty class when
+an allow or deny class rule applies: the snapshot controller's later default
+cannot substitute for a class checked under the requesting identity. A
+[snapshot class mutation](/docs/rules/mutate/storage/#snapshot-class) can supply it.
+
+A snapshot naming `spec.source.volumeSnapshotContentName` may
+omit a class. Group snapshot members may omit it only for policies without an
+audience or enforcement conditions, which also cover a subsequent controller
+class assignment. Already-classless updates have the same exception. A supplied
+class is still checked. Audit-only rules report missing dynamic classes without
+making them mandatory.
 
 ## Persistent Volumes
 
