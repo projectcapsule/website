@@ -219,7 +219,7 @@
     },
     "nodejs@22": {
       "last_modified": "2026-10-10T12:58:50Z",
-      "plugin_version": "0.0.6",
+      "plugin_version": "0.0.5",
       "resolved": "github:NixOS/nixpkgs/ca1659429c950a11a565b5764e37a1b704e17ec8#nodejs_22",
       "source": "devbox-search",
       "version": "22.23.3",
