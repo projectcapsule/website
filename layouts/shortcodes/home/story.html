@@ -1,5 +1,5 @@
 {{- /* Compare the two roles, then show Capsule enforcing their boundary. */ -}}
-{{- $s := site.Data.homepage.story -}}
+{{- $s := hugo.Data.homepage.story -}}
 
 <h2 class="home-section__title">{{ $s.title }}</h2>
 <p class="home-section__intro">{{ $s.intro | markdownify }}</p>
