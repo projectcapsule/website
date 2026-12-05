@@ -226,11 +226,11 @@ Capsule creates and maintains the `RoleBindings` automatically. When alice creat
 
 [Read More](/docs/replications/global/)
 
-`GlobalTenantResource` lets a cluster administrator push resources into every namespace of selected Tenants automatically. A common use case is distributing `LimitRange` objects to cap resource consumption per container.
+`GlobalTenantResource` lets a cluster administrator push resources into every namespace of selected Tenants automatically. A common use case is distributing `LimitRange` objects to set default resource requests and limits per container.
 
 ### LimitRanges
 
-The following example enforces different `LimitRange` defaults per environment:
+The following example applies different `LimitRange` defaults per environment:
 
 [Get Here](/docs/quickstart/gtr-limitranges.yaml)
 
@@ -242,7 +242,7 @@ metadata:
 spec:
   resyncPeriod: 60s
   resources:
-    # bronze: no defaults, containers must declare their own
+    # bronze: no defaults or limits, this LimitRange does not constrain containers
     - namespaceSelector:
         matchLabels:
           environment: dev
@@ -255,7 +255,7 @@ spec:
             limits:
               - type: Container
 
-    # silver: default memory limits for test
+    # silver: default memory limit and default requests for test
     - namespaceSelector:
         matchLabels:
           environment: test
@@ -273,7 +273,7 @@ spec:
                   memory: "256Mi"
                 type: Container
 
-    # gold: enforced defaults for production
+    # gold: default cpu/memory limits and requests for production
     - namespaceSelector:
         matchLabels:
           environment: prod

@@ -6,7 +6,8 @@ metadata:
 spec:
   resyncPeriod: 60s
   resources:
-    # bronze: no defaults, containers must declare their own
+    # bronze: no defaults or limits
+    # this LimitRange does not constrain containers
     - namespaceSelector:
         matchLabels:
           environment: dev
@@ -19,7 +20,7 @@ spec:
             limits:
               - type: Container
 
-    # silver: default memory limits for test
+    # silver: default memory limit and default requests for test
     - namespaceSelector:
         matchLabels:
           environment: test
@@ -37,7 +38,7 @@ spec:
                   memory: "256Mi"
                 type: Container
 
-    # gold: enforced defaults for production
+    # gold: default cpu/memory limits and requests for production
     - namespaceSelector:
         matchLabels:
           environment: prod
