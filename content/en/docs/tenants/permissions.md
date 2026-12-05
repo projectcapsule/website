@@ -676,7 +676,7 @@ kubectl label sa gitops-reconcile -n green-test owner.projectcapsule.dev/promote
 
 This feature must be enabled in the [CapsuleConfiguration](/docs/operating/setup/configuration/#allowserviceaccountpromotion). The ClusterRoles assigned to promoted ServiceAccounts can be configured in the [CapsuleConfiguration](/docs/operating/setup/configuration/#rbac) as well.
 
-You can also dis/enable Owner Promotion per `Tenant`. By default it's enabled, however since it's disabled in the [CapsuleConfiguration](/docs/operating/setup/configuration/#allowserviceaccountpromotion) it can't be used, unless that's enabled as well.
+You can also dis/enable Owner Promotion per `Tenant`. The `allowOwnerPromotion` default is `true`, but it is only applied once the `permissions` object exists on the `Tenant` (for example `permissions: {}`). Without `spec.permissions`, owner promotion is denied with `service account owner promotion is disabled for this tenant`. Since promotion is disabled by default in the [CapsuleConfiguration](/docs/operating/setup/configuration/#allowserviceaccountpromotion), it also has to be enabled there before it can be used.
 
 ```yaml
 ---
@@ -940,7 +940,7 @@ spec:
             namespace: "{{namespace}}"
           roleRef:
             kind: ClusterRole
-            name: view
+            name: edit
             apiGroup: rbac.authorization.k8s.io
 
     - namespaceSelector:
@@ -957,7 +957,7 @@ spec:
             namespace: "{{namespace}}"
           roleRef:
             kind: ClusterRole
-            name: edit
+            name: view
             apiGroup: rbac.authorization.k8s.io
 ```
 

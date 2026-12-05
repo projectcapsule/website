@@ -745,6 +745,8 @@ When the feature is enabled, the following command succeeds, assuming `alice` is
 kubectl label sa gitops-reconcile -n solar-test projectcapsule.dev/promote=true --as alice --as-group projectcapsule.dev
 ```
 
+This label is used for rule-based promotion only. The ServiceAccount receives just the `ClusterRoles` of the matching promotion rules and does **not** become an owner of the `Tenant`. To promote a ServiceAccount to an owner, use the `owner.projectcapsule.dev/promote` label described in [Owner Promotion](/docs/tenants/permissions/#owner-promotion).
+
 Verify the promotion in the `Tenant` status:
 
 ```shell
