@@ -375,9 +375,17 @@ spec:
                     image: registry.k8s.io/pause:3.10.1
 ```
 
-The tenant, source namespace and ServiceAccount must already exist. Grant the
-ServiceAccount the existing replication permissions and the target read access
-described under [Health-check permissions](#health-check-permissions).
+The tenant, source namespace and ServiceAccount must already exist, and at least
+one namespace of the tenant must carry the selected label. For example:
+
+```bash
+kubectl -n wind-system create serviceaccount tenant-replicator
+kubectl label namespace wind-test projectcapsule.dev/profile=application
+```
+
+Grant the ServiceAccount the existing replication permissions (`create`, `patch`,
+`delete` and `get` on `deployments.apps` in each selected namespace) and the target
+read access described under [Health-check permissions](#health-check-permissions).
 
 The same `healthChecks` block works on a GlobalTenantResource. Keep its `scope`,
 `tenantSelector` and resource namespace selectors configured for the intended

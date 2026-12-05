@@ -36,8 +36,8 @@ The pull secret already exists in the `harbor-system` namespace, labelled accord
 
 ```bash
 $ kubectl -n harbor-system get secret --show-labels
-NAME                    TYPE     DATA   AGE   LABELS
-imagePullSecret   Opaque   1      28s   tenant=renewable
+NAME                TYPE     DATA   AGE   LABELS
+image-pull-secret   Opaque   1      28s   tenant=renewable
 ```
 
 Without automation, these credentials would need to be distributed manually - against the self-service principle of Capsule. Bill solves this with a single `GlobalTenantResource`:
@@ -173,7 +173,7 @@ spec:
         namespace: capsule-system
 ```
 
-**Note**: Resources with the label `projectcapsule.dev/created-by: resources` are ignored by `namespacedItems` to prevent reconciliation loops.
+**Note**: Resources with the label `projectcapsule.dev/created-by: replications` are ignored by `namespacedItems` to prevent reconciliation loops.
 
 If you try to define a cluster-scoped resource under `namespacedItems`, the reconciliation will fail immediately:
 
@@ -325,8 +325,12 @@ data:
 kind: ConfigMap
 metadata:
   labels:
-    projectcapsule.dev/created-by: resources
-    projectcapsule.dev/managed-by: resources
+    capsule.clastix.io/managed-by: wind
+    projectcapsule.dev/created-by: replications
+    projectcapsule.dev/managed-by: replications
+    projectcapsule.dev/protected-by: replications
+    projectcapsule.dev/tenant: wind
+    protection.projectcapsule.dev/replications: "true"
   name: app-config
   namespace: wind-prod
   resourceVersion: "784529"
@@ -726,17 +730,17 @@ spec:
         name: "config-namespace"
 ```
 
-If the ServiceAccount lacks the required RBAC, replication will fail with a permission error:
+If the ServiceAccount lacks the required RBAC, replication will fail with a permission error. Failures while reading sources are reported in the `Ready` condition, failures while applying a target are reported per item:
 
 ```yaml
   - kind: ConfigMap
     name: game-demo
     namespace: wind-prod
+    origin: 0/raw-0
     status:
-      created: true
-      message: 'apply failed for item 0/raw-0: applying object failed: configmaps
+      message: 'apply failed for item 0/raw-0: reading managed target: configmaps
         "game-demo" is forbidden: User "system:serviceaccount:kube-system:default"
-        cannot patch resource "configmaps" in API group "" in the namespace "wind-prod"'
+        cannot get resource "configmaps" in API group "" in the namespace "wind-prod"'
       status: "False"
       type: Ready
     tenant: wind
@@ -812,7 +816,7 @@ metadata:
 rules:
 - apiGroups: [""]
   resources: ["limitranges", "secrets"]
-  verbs: ["get", "patch", "create", "delete"]
+  verbs: ["get", "list", "patch", "create", "delete"]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
@@ -892,76 +896,65 @@ spec:
             environment: production
 ```
 
-Will result in the following object:
+Will result in the following object in every selected Namespace:
 
 ```yaml
 apiVersion: v1
 data:
-  green.conf: "\ncreationTimestamp: \"2026-02-05T08:03:25Z\"\ngeneration: 2\nlabels:\n
-    \ customer: a\n  kubernetes.io/metadata.name: green\nname: green\nresourceVersion:
-    \"549455\"\nuid: 7b756efd-cdad-484b-a41f-d1a00d401781 \n"
-  solar.conf: "\ncreationTimestamp: \"2026-02-05T08:03:25Z\"\ngeneration: 2\nlabels:\n
-    \ customer: a\n  kubernetes.io/metadata.name: solar\nname: solar\nresourceVersion:
-    \"549521\"\nuid: c2b21703-2321-4789-af9f-65e541c883d5 \n"
-  wind.conf: "\ncreationTimestamp: \"2026-02-05T13:43:22Z\"\ngeneration: 1\nlabels:\n
-    \ kubernetes.io/metadata.name: wind\nname: wind\nresourceVersion: \"542629\"\nuid:
-    72388253-ff5c-4614-94a2-2fd8cd7cf813 \n"
+  environment: production
 kind: ConfigMap
 metadata:
-  creationTimestamp: "2026-02-05T15:37:09Z"
   labels:
-    projectcapsule.dev/created-by: resources
-    projectcapsule.dev/managed-by: resources
-  name: common-config
-  namespace: default
-  ownerReferences:
-  - apiVersion: capsule.clastix.io/v1beta2
-    kind: GlobalTenantResource
-    name: tenant-sops-providers
-    uid: 7cf01d19-0555-490f-bd01-a5beff0cbc64
-  resourceVersion: "561707"
-  uid: 33cfe1c6-1c9e-4417-9dd5-26ac0ba3bc85
+    capsule.clastix.io/managed-by: solar
+    projectcapsule.dev/created-by: replications
+    projectcapsule.dev/managed-by: replications
+    projectcapsule.dev/protected-by: replications
+    projectcapsule.dev/tenant: solar
+    protection.projectcapsule.dev/replications: "true"
+  name: namespace-profile
+  namespace: solar-1
 ```
 
-This also works across different `GlobalTenantResources`:
+Multiple `GlobalTenantResources` can contribute different fields to the same object, because ownership is tracked per field with Server-Side Apply. The following `GlobalTenantResource` adds one entry per Tenant to a shared `ConfigMap`:
+
+```yaml
+apiVersion: capsule.clastix.io/v1beta2
+kind: GlobalTenantResource
+metadata:
+  name: tenant-cm-config
+spec:
+  scope: Tenant
+  resources:
+    - generators:
+        - template: |
+            apiVersion: v1
+            kind: ConfigMap
+            metadata:
+              name: common-config
+              namespace: default
+            data:
+              {{ $.tenant.metadata.name }}.conf: "registered"
+```
+
+Which results in:
 
 ```yaml
 apiVersion: v1
 data:
-  common.conf: "\ncreationTimestamp: \"2026-02-05T08:03:25Z\"\ngeneration: 2\nlabels:\n
-    \ customer: a\n  kubernetes.io/metadata.name: green\nname: green\nresourceVersion:
-    \"549455\"\nuid: 7b756efd-cdad-484b-a41f-d1a00d401781 \n"
-  green.conf: "\ncreationTimestamp: \"2026-02-05T08:03:25Z\"\ngeneration: 2\nlabels:\n
-    \ customer: a\n  kubernetes.io/metadata.name: green\nname: green\nresourceVersion:
-    \"549455\"\nuid: 7b756efd-cdad-484b-a41f-d1a00d401781 \n"
-  solar.conf: "\ncreationTimestamp: \"2026-02-05T08:03:25Z\"\ngeneration: 2\nlabels:\n
-    \ customer: a\n  kubernetes.io/metadata.name: solar\nname: solar\nresourceVersion:
-    \"549521\"\nuid: c2b21703-2321-4789-af9f-65e541c883d5 \n"
-  wind.conf: "\ncreationTimestamp: \"2026-02-05T13:43:22Z\"\ngeneration: 1\nlabels:\n
-    \ kubernetes.io/metadata.name: wind\nname: wind\nresourceVersion: \"542629\"\nuid:
-    72388253-ff5c-4614-94a2-2fd8cd7cf813 \n"
+  solar.conf: registered
+  wind.conf: registered
 kind: ConfigMap
 metadata:
-  creationTimestamp: "2026-02-05T15:37:09Z"
   labels:
-    projectcapsule.dev/created-by: resources
-    projectcapsule.dev/managed-by: resources
+    projectcapsule.dev/created-by: replications
+    projectcapsule.dev/managed-by: replications
+    projectcapsule.dev/protected-by: replications
+    protection.projectcapsule.dev/replications: "true"
   name: common-config
   namespace: default
-  ownerReferences:
-  - apiVersion: capsule.clastix.io/v1beta2
-    kind: GlobalTenantResource
-    name: tenant-sops-providers
-    uid: 7cf01d19-0555-490f-bd01-a5beff0cbc64
-  - apiVersion: capsule.clastix.io/v1beta2
-    kind: GlobalTenantResource
-    name: tenant-cm-registration
-    uid: b2d34727-b403-4e2a-9115-232ba61d3c69
-  resourceVersion: "562881"
-  uid: 33cfe1c6-1c9e-4417-9dd5-26ac0ba3bc85
 ```
 
- However, when try to manage the same field, we will get an error:
+However, when multiple Tenants (or another `GlobalTenantResource`) try to manage the same field, we will get an error:
 
 ```yaml
 ---
@@ -985,7 +978,7 @@ spec:
                 {{ toYAML $.tenant.metadata.name | nindent 4 }}
 ```
 
-We can see a Conflict Error in the `GlobalTenantResource` status:
+Every Tenant renders a different value for `common.conf`. The first one to apply owns the field, all others report a Conflict Error in the `GlobalTenantResource` status:
 
 ```yaml
 kubectl get globaltenantresource tenant-cm-registration -o yaml
@@ -997,35 +990,24 @@ kubectl get globaltenantresource tenant-cm-registration -o yaml
     - kind: ConfigMap
       name: common-config
       namespace: default
+      origin: 0/generator-0-0
       status:
         lastApply: "2026-02-05T15:52:26Z"
         status: "True"
         type: Ready
-      tenant: wind
-      version: v1
-    - kind: ConfigMap
-      name: common-config
-      namespace: default
-      status:
-        created: true
-        message: 'apply failed for item 0/generator-0-0: applying object failed: Apply
-          failed with 1 conflict: conflict with "projectcapsule.dev/resource/cluster/tenant-cm-registration//default/wind/":
-          .data.common.conf'
-        status: "False"
-        type: Ready
-      tenant: green
-      version: v1
-    - kind: ConfigMap
-      name: common-config
-      namespace: default
-      status:
-        created: true
-        message: 'apply failed for item 0/generator-0-0: applying object failed: Apply
-          failed with 1 conflict: conflict with "projectcapsule.dev/resource/cluster/tenant-cm-registration//default/wind/":
-          .data.common.conf'
-        status: "False"
-        type: Ready
       tenant: solar
+      version: v1
+    - kind: ConfigMap
+      name: common-config
+      namespace: default
+      origin: 0/generator-0-0
+      status:
+        message: 'apply failed for item 0/generator-0-0: applying object failed: Apply
+          failed with 1 conflict: conflict with "g4ekuio6a7rg/default/solar/0/generator-0-0/":
+          .data.common.conf'
+        status: "False"
+        type: Ready
+      tenant: wind
       version: v1
 ```
 
@@ -1518,7 +1500,7 @@ spec:
 ```
 
 ```bash
-kubectl label namespace solar-uat projectcapsule.dev/age-keys=enabled
+kubectl label namespace solar-1 projectcapsule.dev/age-keys=enabled
 ```
 
 Context reference names use fast templates: `"{{tenant.name}}-age-keys"`.
@@ -1550,7 +1532,7 @@ Inspect the result without printing private identities:
 ```bash
 kubectl get gtr age-key-rotation -o json \
   | jq '.status | {selectedTenants, size, processedItems, conditions}'
-kubectl get secret solar-age-keys -n solar-uat -o json \
+kubectl get secret solar-age-keys -n solar-1 -o json \
   | jq '{rotatedAt: .metadata.annotations["keys.example.org/rotated-at"],
          identityEntries: [.data | keys[] | select(endswith(".agekey"))]}'
 ```
