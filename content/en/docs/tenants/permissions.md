@@ -928,7 +928,7 @@ spec:
         - key: environment
           operator: NotIn
           values:
-          - prod
+          - production
       rawItems:
         - apiVersion: rbac.authorization.k8s.io/v1
           kind: RoleBinding
@@ -945,7 +945,7 @@ spec:
 
     - namespaceSelector:
         matchLabels:
-          environment: prod
+          environment: production
       rawItems:
         - apiVersion: rbac.authorization.k8s.io/v1
           kind: RoleBinding
