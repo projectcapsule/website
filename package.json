@@ -33,7 +33,7 @@
   },
   "devDependencies": {
     "hugo-extended": "^0.171.0",
-    "sass-embedded": "1.106.1"
+    "sass-embedded": "1.108.2"
   },
   "workspaces": [
     "packages/hugoautogen"
