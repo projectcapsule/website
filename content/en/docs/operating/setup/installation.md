@@ -438,7 +438,7 @@ webhooks:
 
 #### Protected
 
-By default resources with the following values are protected by a webhook to be changed by [Capsule Users]:
+By default, objects managed by Capsule are protected by two webhooks against changes by [Capsule Users]. The `managed` hook selects objects labeled `projectcapsule.dev/managed-by` with the value `controller` or `resources`:
 
 ```yaml
 webhooks:
@@ -446,16 +446,36 @@ webhooks:
     managed:
       objectSelector:
         matchExpressions:
-          - key: "projectcapsule.dev/created-by"
-            operator: In
-            values:
-            - "controller"
-            - "resources"
           - key: "projectcapsule.dev/managed-by"
             operator: In
             values:
             - "controller"
+            - "resources"
 ```
+
+Objects replicated by [TenantResources and GlobalTenantResources](/docs/replications/) carry the value `replications` instead and are protected by the separate `replications` hook. Because a label selector cannot express an OR across different label keys, this hook matches on a CEL match condition. It matches objects (new or old) carrying any of the following replication markers:
+
+  * `projectcapsule.dev/created-by: replications`
+  * `projectcapsule.dev/managed-by: replications`
+  * `projectcapsule.dev/protected-by: replications`
+  * `protection.projectcapsule.dev/replications: "true"`
+
+```yaml
+webhooks:
+  hooks:
+    replications:
+      matchConditions:
+        - name: replication-markers
+          expression: >-
+            [object, oldObject].exists(o, o != null && has(o.metadata.labels) && (
+              ('projectcapsule.dev/created-by' in o.metadata.labels && o.metadata.labels['projectcapsule.dev/created-by'] == 'replications') ||
+              ('projectcapsule.dev/managed-by' in o.metadata.labels && o.metadata.labels['projectcapsule.dev/managed-by'] == 'replications') ||
+              ('projectcapsule.dev/protected-by' in o.metadata.labels && o.metadata.labels['projectcapsule.dev/protected-by'] == 'replications') ||
+              ('protection.projectcapsule.dev/replications' in o.metadata.labels && o.metadata.labels['protection.projectcapsule.dev/replications'] == 'true')
+            ))
+```
+
+The `resources` value is a legacy marker kept for compatibility. The `protected-by` and `protection.projectcapsule.dev/replications` markers are only set on objects whose [policy](/docs/operating/concepts/managed-resources/) has `protect: true`.
 
 ## GitOps
 
