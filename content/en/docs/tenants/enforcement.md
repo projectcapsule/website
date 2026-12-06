@@ -997,7 +997,7 @@ In the future Cluster-Administrators must distribute NetworkPolicies via [Tenant
 apiVersion: capsule.clastix.io/v1beta2
 kind: TenantResource
 metadata:
-  name: solar-limitranges
+  name: solar-cilium-policies
   namespace: solar-system
 spec:
   resyncPeriod: 60s

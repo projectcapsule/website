@@ -226,12 +226,15 @@ Replicated objects may carry tracking labels such as:
 ```yaml
 metadata:
   labels:
-    projectcapsule.dev/created-by: resources
-    projectcapsule.dev/managed-by: resources
+    projectcapsule.dev/created-by: replications
+    projectcapsule.dev/managed-by: replications
+    projectcapsule.dev/protected-by: replications
+    protection.projectcapsule.dev/replications: "true"
 ```
 
 `created-by` identifies resources Capsule created; `managed-by` identifies resources
-under management, including adopted objects. Capsule sets tracking metadata
+under management, including adopted objects; `protected-by` and the `protection.projectcapsule.dev/replications`
+label mark objects protected by the managed-resource webhook (`protect: true`). Capsule sets tracking metadata
 independently of the rendered manifest, so a template cannot forge whether an
 object was created or adopted. Use processed-item status to inspect a particular
 replication's relationship to a target.
