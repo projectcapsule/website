@@ -47,7 +47,8 @@ GlobalProxySettingsSpec defines the desired state of GlobalProxySettings.
 
 | **Name** | **Type** | **Description** | **Required** |
 | :---- | :---- | :----------- | :-------- |
-| **[rules](#globalproxysettingsspecrulesindex)** | []object | Subjects that should receive additional permissions.<br>The subjects are selected based on the oncoming requests. They don't have to relate to an existing tenant.<br>However they must be part of the capsule-user groups. | true |
+| **[rules](#globalproxysettingsspecrulesindex)** | []object | Subjects that should receive additional permissions.<br>The subjects are selected based on the oncoming requests. They don't have to relate to an existing tenant.<br>By default, callers must be recognized as Capsule identities.<br>Set --require-capsule-user=false to also allow authenticated non-Capsule subjects. | true |
+| **[cluster](#globalproxysettingsspeccluster)** | object | Cluster selects an outbound Kubernetes cluster. Omitted means the local cluster.<br>Remote rules route cluster-scoped requests and always require destination RBAC. | false |
 
 
 ### GlobalProxySettings.spec.rules[index]
@@ -59,7 +60,7 @@ GlobalProxySettingsSpec defines the desired state of GlobalProxySettings.
 
 | **Name** | **Type** | **Description** | **Required** |
 | :---- | :---- | :----------- | :-------- |
-| **[subjects](#globalproxysettingsspecrulesindexsubjectsindex)** | []object | Subjects that should receive additional permissions.<br>The subjects are selected based on the oncoming requests. They don't have to relate to an existing tenant.<br>However they must be part of the capsule-user groups. | true |
+| **[subjects](#globalproxysettingsspecrulesindexsubjectsindex)** | []object | Subjects that should receive additional permissions.<br>The subjects are selected based on the oncoming requests. They don't have to relate to an existing tenant.<br>By default, callers must be recognized as Capsule identities.<br>Set --require-capsule-user=false to also allow authenticated non-Capsule subjects. | true |
 | **[clusterResources](#globalproxysettingsspecrulesindexclusterresourcesindex)** | []object | Cluster Resources for tenant Owner. | false |
 
 
@@ -87,8 +88,8 @@ ClusterResource Specification
 | :---- | :---- | :----------- | :-------- |
 | **apiGroups** | []string | APIGroups is the name of the APIGroup that contains the resources. If multiple API groups are specified, any action requested against any resource listed will be allowed. '*' represents all resources. Empty string represents v1 api resources. | true |
 | **resources** | []string | Resources is a list of resources this rule applies to. '*' represents all resources. | true |
-| **[selector](#globalproxysettingsspecrulesindexclusterresourcesindexselector)** | object | Select all cluster scoped resources with the given label selector.<br>Defining a selector which does not match any resources is considered not selectable (eg. using operation NotExists). | true |
-| **operations** | []enum | Operations which can be executed on the selected resources. Only GET and<br>LIST are supported. When omitted, both operations are enabled. LIST also<br>enables GET for backward compatibility with existing v1beta1 rules.<br/>*Enum*: List, Get<br/>*Default*: [List Get]<br/> | false |
+| **operations** | []enum | Operations which can be executed on the selected resources. Local grants<br>support List/Get; other operations require an outbound cluster. When omitted,<br>List/Get are enabled. List also enables Get for v1beta1 compatibility.<br/>*Enum*: List, Get, Watch, Create, Update, Patch, Delete, DeleteCollection<br/>*Default*: [List Get]<br/> | false |
+| **[selector](#globalproxysettingsspecrulesindexclusterresourcesindexselector)** | object | Select all cluster scoped resources with the given label selector.<br>Defining a selector which does not match any resources is considered not selectable (eg. using operation NotExists).<br>Remote rules use native destination RBAC and do not support label selectors. | false |
 
 
 ### GlobalProxySettings.spec.rules[index].clusterResources[index].selector
@@ -97,6 +98,7 @@ ClusterResource Specification
 
 Select all cluster scoped resources with the given label selector.
 Defining a selector which does not match any resources is considered not selectable (eg. using operation NotExists).
+Remote rules use native destination RBAC and do not support label selectors.
 
 
 | **Name** | **Type** | **Description** | **Required** |
@@ -118,6 +120,34 @@ relates the key and values.
 | **key** | string | key is the label key that the selector applies to. | true |
 | **operator** | string | operator represents a key's relationship to a set of values.<br>Valid operators are In, NotIn, Exists and DoesNotExist. | true |
 | **values** | []string | values is an array of string values. If the operator is In or NotIn,<br>the values array must be non-empty. If the operator is Exists or DoesNotExist,<br>the values array must be empty. This array is replaced during a strategic<br>merge patch. | false |
+
+
+### GlobalProxySettings.spec.cluster
+
+
+
+Cluster selects an outbound Kubernetes cluster. Omitted means the local cluster.
+Remote rules route cluster-scoped requests and always require destination RBAC.
+
+
+| **Name** | **Type** | **Description** | **Required** |
+| :---- | :---- | :----------- | :-------- |
+| **[kubeconfig](#globalproxysettingsspecclusterkubeconfig)** | object | KubeconfigSecretReference selects an inline kubeconfig in a local Secret.<br>Executable credential plugins and references to local files are not supported. | true |
+
+
+### GlobalProxySettings.spec.cluster.kubeconfig
+
+
+
+KubeconfigSecretReference selects an inline kubeconfig in a local Secret.
+Executable credential plugins and references to local files are not supported.
+
+
+| **Name** | **Type** | **Description** | **Required** |
+| :---- | :---- | :----------- | :-------- |
+| **secretName** | string |  | true |
+| **secretNamespace** | string |  | true |
+| **secretKey** | string | <br/>*Default*: kubeconfig<br/> | false |
 
 
 ### GlobalProxySettings.status
@@ -207,8 +237,8 @@ ClusterResource Specification
 | :---- | :---- | :----------- | :-------- |
 | **apiGroups** | []string | APIGroups is the name of the APIGroup that contains the resources. If multiple API groups are specified, any action requested against any resource listed will be allowed. '*' represents all resources. Empty string represents v1 api resources. | true |
 | **resources** | []string | Resources is a list of resources this rule applies to. '*' represents all resources. | true |
-| **[selector](#proxysettingspecsubjectsindexclusterresourcesindexselector)** | object | Select all cluster scoped resources with the given label selector.<br>Defining a selector which does not match any resources is considered not selectable (eg. using operation NotExists). | true |
-| **operations** | []enum | Operations which can be executed on the selected resources. Only GET and<br>LIST are supported. When omitted, both operations are enabled. LIST also<br>enables GET for backward compatibility with existing v1beta1 rules.<br/>*Enum*: List, Get<br/>*Default*: [List Get]<br/> | false |
+| **operations** | []enum | Operations which can be executed on the selected resources. Local grants<br>support List/Get; other operations require an outbound cluster. When omitted,<br>List/Get are enabled. List also enables Get for v1beta1 compatibility.<br/>*Enum*: List, Get, Watch, Create, Update, Patch, Delete, DeleteCollection<br/>*Default*: [List Get]<br/> | false |
+| **[selector](#proxysettingspecsubjectsindexclusterresourcesindexselector)** | object | Select all cluster scoped resources with the given label selector.<br>Defining a selector which does not match any resources is considered not selectable (eg. using operation NotExists).<br>Remote rules use native destination RBAC and do not support label selectors. | false |
 
 
 ### ProxySetting.spec.subjects[index].clusterResources[index].selector
@@ -217,6 +247,7 @@ ClusterResource Specification
 
 Select all cluster scoped resources with the given label selector.
 Defining a selector which does not match any resources is considered not selectable (eg. using operation NotExists).
+Remote rules use native destination RBAC and do not support label selectors.
 
 
 | **Name** | **Type** | **Description** | **Required** |

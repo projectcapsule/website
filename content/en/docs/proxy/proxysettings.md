@@ -10,7 +10,7 @@ The configuration for the Proxy is also declarative via CRDs. This allows both A
 
 ## GlobalProxySettings
 
-`GlobalProxySettings` grants selected subjects read access to labelled, cluster-scoped resources through Capsule Proxy. A subject does not have to own a Tenant, which makes this resource useful for shared infrastructure and project-wide views of resources such as PersistentVolumes, StorageClasses, ResourcePools, and Capsule global quota resources.
+`GlobalProxySettings` can grant selected subjects read access to labelled, cluster-scoped resources in the local cluster, or [route selected requests to another cluster](/docs/proxy/remote-clusters/). A subject does not have to own a Tenant, which makes this resource useful for shared infrastructure and project-wide views of resources such as PersistentVolumes, StorageClasses, ResourcePools, and Capsule global quota resources.
 
 The `ProxyClusterScoped` feature gate must be enabled on Capsule Proxy:
 
@@ -20,11 +20,11 @@ options:
   - --feature-gates=ProxyClusterScoped=true
 ```
 
-These permissions exist only when a request is sent through Capsule Proxy. `GlobalProxySettings` does not create Kubernetes `ClusterRole` or `ClusterRoleBinding` objects, so the same subject may still receive `Forbidden` when connecting directly to the Kubernetes API server.
+Local selector grants exist only when a request is sent through Capsule Proxy. `GlobalProxySettings` does not create Kubernetes `ClusterRole` or `ClusterRoleBinding` objects, so the same subject may still receive `Forbidden` when connecting directly to the Kubernetes API server.
 
 ### Subjects and resources
 
-Every entry in `spec.rules` contains one or more `subjects` and `clusterResources`. Supported subject kinds are `User`, `Group`, and `ServiceAccount`. Subjects must also be admitted by the Capsule Proxy user and group configuration.
+Every entry in `spec.rules` contains one or more `subjects` and `clusterResources`. Supported subject kinds are `User`, `Group`, and `ServiceAccount`. By default, subjects must also be recognized as Capsule identities. Set `--require-capsule-user=false` to admit other authenticated subjects with matching rules.
 
 `apiGroups` and `resources` use plural resource names and follow the same general conventions as Kubernetes [`ClusterRole` rules](https://kubernetes.io/docs/reference/access-authn-authz/rbac/#api-overview):
 
@@ -35,7 +35,7 @@ Every entry in `spec.rules` contains one or more `subjects` and `clusterResource
 
 ### Supported operations
 
-`GlobalProxySettings` supports only `List` and `Get`. Mutation operations such as `Create`, `Update`, `Patch`, and `Delete` must be granted with native Kubernetes RBAC and are not added by Capsule Proxy.
+Without `spec.cluster`, `GlobalProxySettings` supports only `List` and `Get`. Mutation operations such as `Create`, `Update`, `Patch`, and `Delete` must be granted with native Kubernetes RBAC and are not added by local selector grants. [Remote cluster rules](/docs/proxy/remote-clusters/#operations-and-routing-decisions) can also route watches and mutations; the destination must authorize every operation with native RBAC.
 
 The effective mappings are:
 
@@ -164,6 +164,10 @@ spec:
         matchLabels:
           app.kubernetes.io/type: dev
 ```
+
+### Remote cluster routing
+
+Set `spec.cluster.kubeconfig` to reference a Secret in the source cluster and route matching cluster-scoped requests to its destination. Remote rules use native destination RBAC instead of label selectors. See [Remote cluster routing](/docs/proxy/remote-clusters/) for kubeconfig setup, User/Group/ServiceAccount examples, operations, readiness conditions, and metrics.
 
 ## ProxySetting
 

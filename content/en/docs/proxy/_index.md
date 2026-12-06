@@ -18,6 +18,8 @@ To overcome this problem, many Kubernetes distributions introduced mirrored cust
 
 With Capsule, we took a different approach. As one of the key goals, we want to keep the same user experience on all the distributions of Kubernetes. We want people to use the standard tools they already know and love and it should just work.
 
+Use [ProxySettings](/docs/proxy/proxysettings/) to configure local access, or [Remote cluster routing](/docs/proxy/remote-clusters/) to send selected cluster-scoped requests to another Kubernetes API server.
+
 ## Integrations
 
 Capsule Proxy is a strong addition for Capsule and works well with other [CNCF](https://landscape.cncf.io/) kubernetes based solutions. It allows any user facing solutions, which make impersonated requests as the users, to proxy the request and show the results Correctly.

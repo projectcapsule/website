@@ -197,7 +197,7 @@ options:
 
 #### API Priority and Fairness (APF)
 
-With APF enabled, the Capsule controller will be subject to the APF configuration of the cluster. If you are running a large cluster with many users/tenants, you may need to adjust the APF configuration to ensure that the Capsule controller has sufficient resources to operate effectively. For more information on APF, see [Kubernetes API Priority and Fairness](https://kubernetes.io/docs/concepts/extend-kubernetes/api-extension/apiserver-aggregation/#api-priority-and-fairness).
+With APF enabled, the Capsule controller will be subject to the APF configuration of the cluster. If you are running a large cluster with many users/tenants, you may need to adjust the APF configuration to ensure that the Capsule controller has sufficient resources to operate effectively. For more information on APF, see [Kubernetes API Priority and Fairness](https://kubernetes.io/docs/concepts/cluster-administration/flow-control/).
 
 We provide a built-in APF configuration for the Capsule-Proxy, which provides API priority for all LIST operations and especially for `subjectaccessreviews` and `tokenreviews`. This configuration is applied automatically when you install Capsule-Proxy. To enable the built-in APF configuration, set the following value in the Helm chart:
 
@@ -564,3 +564,5 @@ capsule_proxy_requests_total counts the global requests that Capsule Proxy is pa
 
 path: the HTTP path of every single request that Capsule Proxy passes to the upstream
 status: the HTTP status code of the request
+
+The `capsule_proxy_globalproxysettings_condition` gauge reports the `Ready` condition for each `GlobalProxySettings`, using the labels `name`, `condition`, and `status`. The status values are `True`, `False`, and `Unknown`; one series is 1 and the others are 0. Deleted settings are removed from the metric. See [Remote cluster routing: condition metrics](/docs/proxy/remote-clusters/#condition-metrics) for queries and the readiness contract.
