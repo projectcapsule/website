@@ -960,6 +960,10 @@ Pod target. For a container-specific pull policy, use a separate mutation entry.
 ## Classes
 
 Configure the classes a Pod refers to under `mutate[].workloads.classes`.
+Each family owns its namespace default independently of the legacy Tenant
+fallback. See [legacy default precedence](/docs/rules/mutate/#legacy-tenant-defaults).
+These mutations apply on Pod creation, including Pods created by controllers;
+stored controller templates remain unchanged.
 
 ### Priority class
 
@@ -1013,7 +1017,9 @@ over the cluster default:
 | The configured class | Unchanged | Unchanged |
 
 Capsule cannot distinguish a native default from the same name supplied
-explicitly. Merge preserves both, consistently with other class mutations.
+explicitly. Merge preserves both, including the resolved `priority` and
+`preemptionPolicy`. A preserved global default still has to pass class
+enforcement; a namespace allow-list can reject it.
 
 When several entries set a class, the first applicable `merge` decides and later
 `merge` entries keep its result. A later `replace` still overrides it.
@@ -1124,9 +1130,10 @@ spec:
 | `merge` or omitted action | Assign the class when the Pod has none of its own. Preserve every class the Pod names. |
 | `replace` | Assign the class to every Pod covered by the entry. |
 
-Kubernetes has no default RuntimeClass, so an omitted class is simply unset:
-unlike the [priority class merge](#classes-assigned-by-kubernetes), there is no
-cluster default that counts as omitted. The first applicable `merge` decides
+Kubernetes has no global default RuntimeClass. Merge fills an omitted, `null`,
+or empty `spec.runtimeClassName` and preserves every non-empty class name. A
+[global PriorityClass default](#classes-assigned-by-kubernetes) already supplies
+a name at admission and is preserved by merge. The first applicable `merge` decides
 and later `merge` entries keep its result; a later `replace` still overrides
 it. [Conditions](/docs/rules/#mutation-conditions) gate the whole entry and see
 the class, overhead, and scheduling constraints set by preceding entries.

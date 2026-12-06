@@ -80,8 +80,19 @@ needed: the family identifies the reference being checked.
 StorageClass and VolumeAttributesClass policies also check references in
 StatefulSet claim templates and generic ephemeral volume claim templates in
 Pods and native Pod controllers, including CronJobs. These checks use the
-identity submitting the template; controllers creating the resulting PVCs also
-receive the current namespace policy. They do not change class names in templates.
+identity submitting or updating the workload. Controller updates and scale-ups,
+including `/scale`, recheck unchanged claim templates because they can create new
+claims. Conditions on `/scale` see the parent workload with the requested replica
+count; reductions through `/scale` skip these checks. The resulting PVCs are
+checked separately under the identity of their controller, so audience-scoped
+policies must also be
+enforced at workload admission. Enforcement does not change class names in templates.
+
+A main-resource update that only changes `spec.replicas` from a positive count to
+zero, or `spec.suspend` from false to true, skips class checks when the rest
+of the workload spec is unchanged. Template changes bundled with shutdown and
+later starts or resumes are checked against the current namespace profile.
+Other applicable policies and native API validation still run during a stop.
 
 ### Class matching
 
@@ -156,7 +167,7 @@ whose class lacks that label is denied. Namespaces without the profile label
 receive no restriction from this rule; other Tenants use their own profiles.
 Protect profile labels when tenant users must not change their assigned policy.
 
-A non-empty class reference is checked on creation and when it changes. This
+On a PVC, a non-empty class reference is checked on creation and when it changes. This
 includes a late Kubernetes assignment from an omitted class to a named class.
 Both the native field and a distinct non-empty legacy annotation must pass.
 Metadata, status, resize, and other writes that retain the reference do not
@@ -193,8 +204,9 @@ rules:
 
 Omitted, `null`, and empty names are not checked. On PVC update, new requested
 names are checked; restoring `status.currentVolumeAttributesClassName` cancels
-a modification and does not request a new class. Metadata, status, resize, and
-unchanged references are skipped. The served VolumeAttributesClass API and a
+a modification and does not request a new class. PVC metadata, status, resize, and
+unchanged references are skipped. Controller templates are rechecked on updates
+and scale-ups as described above. The served VolumeAttributesClass API and a
 CSI driver supporting volume modification must be available to use this feature.
 
 ### VolumeSnapshotClasses {#volumesnapshotclasses}

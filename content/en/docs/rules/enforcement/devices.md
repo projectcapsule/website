@@ -89,15 +89,22 @@ restriction; an explicit empty list is invalid.
 
 ### Missing classes and label changes
 
-If any applicable class `allow` or `deny` rule uses a selector, every referenced
-DeviceClass must exist, including classes that also match by name. Missing
-classes are rejected before rule ordering can grant access. A missing class
-does not itself cause an audit-only selector rule to deny admission.
+For each reference, a matching exact name or expression decides that `allow`
+or `deny` block without reading the DeviceClass, even when another entry in
+the same block has a selector. In an `allow` block, `exact: [solar-gpu]`
+alongside a selector permits the name `solar-gpu` without requiring the class
+to exist or carry those labels. Later rule blocks still participate in declaration order.
+A later selector block may therefore require that class to exist.
 
-Name-only rules match the requested name without requiring an existing
-DeviceClass. They can authorize a name before its class is created. Kubernetes
-and the DRA driver must still be able to satisfy the claim. The Tenant-wide
-setting described below continues to require existing classes.
+If no name decides a block and an `allow` or `deny` selector needs the class's
+labels, a missing class rejects admission. A failed class read returns a server
+error. An audit-only selector does not match a missing class; audit entries
+continue to observe all matches even when a name also matches. Repeated
+references share a class read within the same admission.
+
+A name match can authorize a class before it is created. Kubernetes and the
+DRA driver must still be able to satisfy the claim. The Tenant-wide setting
+described below continues to require every referenced class to exist.
 
 Selectors use the class's current labels during admission. Changing class labels
 affects subsequent admissions, without revoking existing claims or allocations.

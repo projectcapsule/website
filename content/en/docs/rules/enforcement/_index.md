@@ -156,6 +156,16 @@ does not by itself repair existing resources or revoke established bindings.
 Storage ownership, resource mutation, and checks involving related resources
 have specific limits documented in their chapters.
 
+## Class policies
+
+The rules-based class APIs are unreleased and require the matching development
+controller and CRDs. Class policies share exact-name, expression, negation, and
+class-label selectors, while each family keeps its native reference semantics.
+See [class mutations](/docs/rules/mutate/#classes) for the family names,
+supported operations, and how namespace defaults interact with legacy Tenant
+settings. Enforcement checks the resulting class and does not grant access
+outside the applicable Tenant and namespace profile.
+
 ## Reference
 
 The following fields belong to `spec.rules[].enforce`. Each policy page includes

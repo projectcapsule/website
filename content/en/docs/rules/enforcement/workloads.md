@@ -67,7 +67,10 @@ each policy takes effect.
 A controller write and the Pods it later creates are separate admissions, often
 with different callers. Include the required targets and
 [audiences](/docs/operating/concepts/audiences/) for both paths. Conditions inspect the actual
-incoming resource, which can also be a PDB or a Scale object.
+incoming resource, which can also be a PDB or a Scale object. For
+[workload class checks on `/scale`](#controller-class-updates), `object` instead
+contains the parent workload with the requested replica count; `request`
+retains the original scale admission metadata.
 
 Kubernetes validation, LimitRanges, ResourceQuotas, and other admission policies
 still apply after Capsule's checks. See
@@ -1833,7 +1836,7 @@ has already decided.
 | Situation | Result |
 |---|---|
 | The class matches the selector | The entry matches. |
-| The class does not exist | A selector never matches it. On a Pod, Kubernetes has already rejected the request. |
+| The class does not exist | If an `allow` or `deny` rule needs its labels, admission is rejected. An audit-only selector does not match it. Native Pod validation still applies. |
 | The class cannot be read | The request is rejected with a server error; it is never admitted unchecked. |
 
 The selector matches labels on the PriorityClass, not on the Pod or namespace.
@@ -1887,25 +1890,51 @@ checks Pods only, including those created by controllers.
 
 ### Updates
 
-Kubernetes does not allow the priority class of an existing Pod to change, and
-most controller updates leave the template class as it is. Capsule therefore
-checks an update only when it has a reason to:
+Pod and controller updates have different class checks. An existing Pod cannot
+change its priority class. On a Pod update that keeps the class:
 
-| Update | Checked |
+| Applicable class policy | Checked |
 |---|---|
-| Keeps the class | No. Label, annotation, and finalizer updates keep working after a rule change. |
-| Changes the class of a controller template | Yes. |
-| Keeps the class, and an `allow` or `deny` class rule has [conditions](/docs/rules/#enforcement-conditions) | Yes. A condition may have started or stopped matching, so the decision is taken again with the rules that match now. |
-| Keeps the class, and only `audit` class rules have conditions | Matching conditional audits are recorded. The allow and deny decision is not taken again. |
+| Unconditional class rules only | No. Label, annotation, and finalizer updates can continue after a rule change. |
+| An `allow` or `deny` class rule has [conditions](/docs/rules/#enforcement-conditions) | Yes. A condition may have started or stopped matching; the matching rules decide again. |
+| Only `audit` class rules have conditions | Matching conditional audits are recorded without taking the allow/deny decision again. |
 
-Conditions on unrelated policies, such as a conditional scheduler rule in the
-same namespace profile, do not cause a class to be checked again. Pod
-subresources, including `ephemeralcontainers`, skip priority class checks.
+Conditions on unrelated policies, such as a scheduler rule, do not cause the
+Pod's class to be checked again. Pod subresources, including
+`ephemeralcontainers`, skip priority class checks. A conditional allow or deny
+class policy can prevent updates to a Pod whose class is no longer allowed.
 
-Because a conditional allow or deny class rule rechecks every update, a Pod
-whose class is no longer allowed cannot be updated while such a rule is part of
-its namespace profile. Keep class rules unconditional unless the condition is
-needed.
+#### Controller class updates {#controller-class-updates}
+
+When class rules target a controller, every main-resource update rechecks its
+template class, even if that reference is unchanged. This includes replica
+changes, rollouts, and metadata updates. Such writes can lead to new Pods under
+a controller's identity, which may be outside the submitting user's audience.
+Checking only changes to the class reference would let that user launch a
+workload that the current profile forbids. Scale checks cover `Deployment`,
+`StatefulSet`, `ReplicaSet`, and `ReplicationController` resources.
+
+| Controller write | Class policy behavior |
+|---|---|
+| Creation or ordinary main-resource update | Check the template class against the current profile. |
+| Increase through `/scale` | Read the parent workload and check its template class. |
+| Reduction or unchanged replica count through `/scale` | Skip class checks. |
+| Main-resource change from a positive replica count to zero, with the rest of `spec` unchanged | Skip class checks. Metadata may also change. |
+| Job or CronJob changes `spec.suspend` from false or omitted to true, with the rest of `spec` unchanged | Skip class checks. Metadata may also change. |
+| Stop combined with another spec edit, later restart, or resume | Check the template class. |
+
+The stop exception applies only to class checks. Other workload policies,
+metadata policies, and native API validation still apply.
+
+For `/scale`, class conditions inspect the parent workload with
+`object.spec.replicas` set to the requested value. The `request` variable still
+describes the original Scale write. For example, `object.spec.replicas > 0`
+tests the count being requested, rather than the stored count before scale-up.
+When inspecting optional request fields in a condition that also runs on main
+updates, guard them with `has`, such as `has(request.subResource)`.
+
+These controller update and stop rules also apply to
+[RuntimeClass enforcement](#update-checks).
 
 ### Namespace profiles
 
@@ -1969,7 +1998,11 @@ The legacy field always admits its `default` class. With rules, the class set
 by a mutation must itself be allowed by any applicable allow-list.
 
 `spec.priorityClasses` keeps working and remains an additional boundary while
-both are configured: a class must pass the legacy check and the rules. The
+both are configured: a class must pass the legacy check and the rules. Its
+legacy default is skipped on Pod creation when the effective namespace profile
+contains the corresponding [class mutation](/docs/rules/mutate/workloads/#priority-class)
+for the requesting audience. See
+[legacy default precedence](/docs/rules/mutate/#legacy-tenant-defaults). The
 Tenant no longer lists the available PriorityClasses under
 `status.classes.priority`, because the applicable classes now depend on the
 namespace.
@@ -2039,10 +2072,10 @@ an allow-list. Denials are recorded as events with the reason
 `exact` and `exp` need no lookup. As for
 [priority class labels](#match-class-labels), a label selector reads the
 RuntimeClass from the API server, at most once per admission and only for a
-rule that no name has already decided. A class that does not exist never
-matches a selector, and a class that cannot be read rejects the request with a
-server error; it is never admitted unchecked. The selector matches labels on
-the RuntimeClass, not on the Pod or namespace.
+rule that no name has already decided. If an `allow` or `deny` rule needs
+labels from a missing class, admission is rejected; an audit-only selector does
+not match it. A failed class read rejects the request with a server error. The
+selector matches labels on the RuntimeClass, not on the Pod or namespace.
 
 ### Pods without a class
 
@@ -2085,14 +2118,15 @@ only, including those created by controllers.
 
 ### Update checks
 
-Kubernetes does not allow the runtime class of an existing Pod to change, and
-most controller updates leave the template class as it is. Runtime class
-policies therefore follow the same update rules as
-[priority classes](#updates): an update that keeps the class is not checked, a
-changed template class is, a conditional `allow` or `deny` class rule rechecks
-every update, and matching conditional `audit` rules are recorded without
-taking the allow or deny decision again. Pod subresources, including
-`ephemeralcontainers`, skip runtime class checks.
+Runtime class policies follow the
+[priority class update rules](#updates). On a Pod, an unchanged class is
+rechecked only for applicable conditional class rules; Pod subresources skip
+runtime class checks. On a targeted controller, creation, ordinary updates,
+restarts, resumes, and `/scale` increases check the template even when the class
+reference is unchanged. Pure stops and suspensions use the same narrow
+[controller exception](#controller-class-updates), while other policies remain
+enforced. Class conditions on `/scale` see the requested replica count on the
+parent workload.
 
 ### Namespace runtime profiles
 
@@ -2156,7 +2190,11 @@ The legacy field always admits its `default` class. With rules, the class set
 by a mutation must itself be allowed by any applicable allow-list.
 
 `spec.runtimeClasses` keeps working and remains an additional boundary while
-both are configured: a class must pass the legacy check and the rules. The
+both are configured: a class must pass the legacy check and the rules. Its
+legacy default is skipped on Pod creation when the effective namespace profile
+contains the corresponding [class mutation](/docs/rules/mutate/workloads/#runtime-class)
+for the requesting audience. See
+[legacy default precedence](/docs/rules/mutate/#legacy-tenant-defaults). The
 Tenant no longer lists the available RuntimeClasses under
 `status.classes.runtime`, because the applicable classes now depend on the
 namespace.

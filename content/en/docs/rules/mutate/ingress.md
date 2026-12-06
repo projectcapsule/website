@@ -128,6 +128,19 @@ still pass namespace rules, legacy Tenant class restrictions, and native API
 validation. A default alone does not restrict explicit choices; add class
 enforcement when required.
 
+### Legacy Tenant defaults
+
+When the effective namespace profile contains a class assignment for the
+requesting audience, it owns defaulting for that family on both creation and
+updates. The corresponding `spec.ingressOptions.allowedClasses.default` or
+`spec.gatewayOptions.allowedClasses.default` is skipped, even when the
+configured mutation's condition is false. Namespaces without that assignment
+retain legacy defaulting. Ingress and Gateway defaults are independent.
+
+Legacy allow-lists still restrict the resulting class. Native defaults already
+present on the resource remain subject to the merge/replace behavior above.
+See [legacy default precedence](/docs/rules/mutate/#legacy-tenant-defaults).
+
 ### Templates, order, and conditions {#class-order-and-conditions}
 
 Class names support Tenant/Namespace rule templates. For example:

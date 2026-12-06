@@ -168,6 +168,11 @@ To restrict or default PriorityClasses per namespace, use
 [priority class mutation](/docs/rules/mutate/workloads/#priority-class). The
 field described here keeps working and remains an additional boundary next to
 those rules; see the [migration table](/docs/rules/enforcement/workloads/#migration).
+On Pod creation, a configured `workloads.classes.priority` assignment in the
+effective namespace profile owns defaulting for its audience; the legacy
+`spec.priorityClasses.default` is then skipped. See
+[legacy default precedence](/docs/rules/mutate/#legacy-tenant-defaults).
+
 The Tenant no longer lists the available PriorityClasses under
 `status.classes.priority`.
 
@@ -246,6 +251,11 @@ To restrict or default RuntimeClasses per namespace, use
 [runtime class mutation](/docs/rules/mutate/workloads/#runtime-class). The
 field described here keeps working and remains an additional boundary next to
 those rules; see the [migration table](/docs/rules/enforcement/workloads/#migrate-from-specruntimeclasses).
+On Pod creation, a configured `workloads.classes.runtime` assignment in the
+effective namespace profile owns defaulting for its audience; the legacy
+`spec.runtimeClasses.default` is then skipped. See
+[legacy default precedence](/docs/rules/mutate/#legacy-tenant-defaults).
+
 The Tenant no longer lists the available RuntimeClasses under
 `status.classes.runtime`.
 
@@ -549,6 +559,9 @@ For different class policies within one Tenant, use
 [namespace class enforcement](/docs/rules/enforcement/network/#classes) and
 [class mutation](/docs/rules/mutate/ingress/#classes). The Tenant-wide options
 below remain additional restrictions when namespace rules are configured.
+A namespace `mutate[].ingress.classes.gateway` assignment takes precedence
+over the corresponding legacy default for its audience on creation and updates.
+See [legacy default precedence](/docs/rules/mutate/#legacy-tenant-defaults).
 
 > Note: This feature is offered only by API type `GatewayClass` in group `gateway.networking.k8s.io` version `v1`.
 
@@ -789,6 +802,9 @@ For different class policies within one Tenant, use
 [namespace class enforcement](/docs/rules/enforcement/network/#classes) and
 [class mutation](/docs/rules/mutate/ingress/#classes). The Tenant-wide options
 below remain additional restrictions when namespace rules are configured.
+A namespace `mutate[].ingress.classes.ingress` assignment takes precedence
+over the corresponding legacy default for its audience on creation and updates.
+See [legacy default precedence](/docs/rules/mutate/#legacy-tenant-defaults).
 
 An Ingress Controller is used in Kubernetes to publish services and applications outside of the cluster. An Ingress Controller can be provisioned to accept only `Ingresses` with a given `IngressClass`.
 

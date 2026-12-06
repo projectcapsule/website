@@ -30,6 +30,56 @@ ResourceClaim and ResourceClaimTemplate creation in selected namespaces.
 See [Order and scope](/docs/rules/#order-and-scope) for the admission sequence
 and [Conditions](/docs/rules/#mutation-conditions) for conditional mutations.
 
+## Classes
+
+The rules-based class APIs are unreleased and require the matching development
+controller and CRDs. Each family uses matcher lists in its enforcement
+`classes` group and class name strings in its mutation `classes` group:
+
+| Field under `mutate[]` | Resource | Operations | Actions |
+|---|---|---|---|
+| [`workloads.classes.priority`](/docs/rules/mutate/workloads/#priority-class) | Pod | `CREATE` | `merge`, `replace` |
+| [`workloads.classes.runtime`](/docs/rules/mutate/workloads/#runtime-class) | Pod | `CREATE` | `merge`, `replace` |
+| [`ingress.classes.ingress`](/docs/rules/mutate/ingress/#classes) | Ingress | `CREATE`, `UPDATE` | `merge`, `replace` |
+| [`ingress.classes.gateway`](/docs/rules/mutate/ingress/#classes) | Gateway | `CREATE`, `UPDATE` | `merge`, `replace` |
+| [`devices.classes.device`](/docs/rules/mutate/devices/#classes) | ResourceClaim, ResourceClaimTemplate | `CREATE` | `merge` only |
+| [`storage.classes.storage`](/docs/rules/mutate/storage/#storageclass) | PersistentVolumeClaim | `CREATE` | `merge`, `replace` |
+| [`storage.classes.attributes`](/docs/rules/mutate/storage/#attributes-class) | PersistentVolumeClaim | `CREATE` | `merge`, `replace` |
+| [`storage.classes.snapshot`](/docs/rules/mutate/storage/#snapshot-class) | Dynamic VolumeSnapshot | `CREATE` | `merge`, `replace` |
+
+These operations refer to main resources. Workload class mutations apply to new
+Pods, including those created by controllers, and leave stored Pod templates
+unchanged. Each family documents its handling of omitted, empty, and native
+default values. In particular, merge preserves an already assigned native
+PriorityClass or IngressClass, and an explicit empty PVC StorageClass remains
+an opt-out of dynamic provisioning.
+
+### Legacy Tenant defaults {#legacy-tenant-defaults}
+
+A namespace profile containing a class mutation for the requesting audience
+owns defaulting for that family. The corresponding legacy Tenant default is
+not applied, regardless of webhook order:
+
+| Namespace mutation | Legacy default it takes precedence over |
+|---|---|
+| `workloads.classes.priority` | `spec.priorityClasses.default` |
+| `workloads.classes.runtime` | `spec.runtimeClasses.default` |
+| `ingress.classes.ingress` | `spec.ingressOptions.allowedClasses.default` |
+| `ingress.classes.gateway` | `spec.gatewayOptions.allowedClasses.default` |
+| `storage.classes.storage` | `spec.storageClasses.default` |
+
+This uses the effective namespace profile and audience, including when a
+configured mutation's condition is false. A false condition skips its mutation;
+it does not restore the legacy default. A rule excluded by namespace selection
+or audience does not suppress that default. Families are independent: a
+PriorityClass mutation does not disable a legacy RuntimeClass default.
+Namespaces without a matching class mutation retain legacy defaulting.
+
+This precedence applies on Pod and PVC creation, and on Ingress and Gateway
+creation and updates. Legacy allow-lists still restrict the result alongside
+namespace enforcement. A class mutation cannot grant access to a forbidden
+class. To replace a native Kubernetes default as well, use `action: replace`.
+
 ## Action
 
 Each `mutate` entry supports an `action` field:
