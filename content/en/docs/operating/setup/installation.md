@@ -58,6 +58,71 @@ Perform the following steps to install the Capsule operator:
 
 Here are some key considerations to keep in mind when installing Capsule. Also check out the **[Best Practices](/docs/operating/best-practices)** for more information.
 
+### High Availability
+
+We recommend running Capsule with **multiple replicas (at least 2)** in production. Capsule serves admission webhooks, which are in the request path of all tenant operations. With a single replica, a restart, node drain or node failure makes the webhooks unavailable and (with the default `failurePolicy: Fail`) blocks the affected requests. Leader election is enabled by default, so only one replica reconciles at a time while all replicas serve the webhooks.
+
+```yaml
+replicaCount: 2
+```
+
+By default, the chart adds a **preferred** (soft) pod anti-affinity on `kubernetes.io/hostname`, so the replicas are spread over different nodes when possible. Because the rule is only preferred, scheduling and rolling updates still work on single-node clusters and on clusters with fewer nodes than replicas. You can disable it with `antiAffinity.enabled: false`, or override it by setting `affinity.podAntiAffinity` yourself. If you need a hard guarantee that replicas never share a node, use `topologySpreadConstraints` instead of a required anti-affinity:
+
+```yaml
+topologySpreadConstraints:
+  - maxSkew: 1
+    topologyKey: kubernetes.io/hostname
+    whenUnsatisfiable: DoNotSchedule
+    labelSelector:
+      matchLabels:
+        app.kubernetes.io/name: capsule
+        app.kubernetes.io/instance: <release-name>
+```
+
+Replace `<release-name>` with the name of your Helm release. Additionally, we recommend enabling a [PodDisruptionBudget](https://kubernetes.io/docs/tasks/run-application/configure-pdb/) (PDB), so that voluntary disruptions (node drains, cluster upgrades, autoscaler scale-down) never evict all Capsule replicas at once. A PDB does not protect against involuntary disruptions such as a node failure, which is what the replica spreading above is for.
+
+```yaml
+replicaCount: 2
+
+podDisruptionBudget:
+  enabled: true
+```
+
+The chart defaults `minAvailable` to `1`. If you want to customize these values, use either `minAvailable` or `maxUnavailable` (a number or a percentage). The PodDisruptionBudget and the default anti-affinity are only applied when `manager.kind` is `Deployment`.
+
+### Controller workloads
+
+The chart always installs separate workloads for the `core` and `replications`
+commands of the same Capsule binary. Upgrades add the replication Deployment
+alongside the existing core workload; there is no replication enable switch.
+The core controller handles admission and namespace profiling. The replication
+controller handles TenantResources, GlobalTenantResources, source watches and
+health checks.
+
+Existing `manager.*` settings configure the core controller, whose kind remains
+controlled by `manager.kind`. The replication controller runs as a Deployment and
+has independent pod settings under `controllers.replications`:
+
+```yaml
+controllers:
+  replications:
+    replicaCount: 2
+    resources:
+      requests:
+        cpu: 250m
+        memory: 256Mi
+      limits:
+        memory: 1Gi
+    options:
+      workers: 8
+      clientConnectionQPS: 100
+      clientConnectionBurst: 200
+```
+
+Replication workers use their own leader-election lease. Increasing their
+resources or API request budget does not change the core controller's settings.
+Installations with `crds.exclusive: true` continue to omit workloads.
+
 ### Scalability
 
 For large clusters you might need to consider adjusting values for the Capsule controller.
@@ -373,7 +438,7 @@ webhooks:
 
 #### Protected
 
-By default resources with the following values are protected by a webhook to be changed by [Capsule Users]:
+By default, objects managed by Capsule are protected by two webhooks against changes by [Capsule Users]. The `managed` hook selects objects labeled `projectcapsule.dev/managed-by` with the value `controller` or `resources`:
 
 ```yaml
 webhooks:
@@ -381,17 +446,36 @@ webhooks:
     managed:
       objectSelector:
         matchExpressions:
-          - key: "projectcapsule.dev/created-by"
-            operator: In
-            values:
-            - "controller"
-            - "resources"
           - key: "projectcapsule.dev/managed-by"
             operator: In
             values:
             - "controller"
+            - "resources"
 ```
 
+Objects replicated by [TenantResources and GlobalTenantResources](/docs/replications/) carry the value `replications` instead and are protected by the separate `replications` hook. Because a label selector cannot express an OR across different label keys, this hook matches on a CEL match condition. It matches objects (new or old) carrying any of the following replication markers:
+
+  * `projectcapsule.dev/created-by: replications`
+  * `projectcapsule.dev/managed-by: replications`
+  * `projectcapsule.dev/protected-by: replications`
+  * `protection.projectcapsule.dev/replications: "true"`
+
+```yaml
+webhooks:
+  hooks:
+    replications:
+      matchConditions:
+        - name: replication-markers
+          expression: >-
+            [object, oldObject].exists(o, o != null && has(o.metadata.labels) && (
+              ('projectcapsule.dev/created-by' in o.metadata.labels && o.metadata.labels['projectcapsule.dev/created-by'] == 'replications') ||
+              ('projectcapsule.dev/managed-by' in o.metadata.labels && o.metadata.labels['projectcapsule.dev/managed-by'] == 'replications') ||
+              ('projectcapsule.dev/protected-by' in o.metadata.labels && o.metadata.labels['projectcapsule.dev/protected-by'] == 'replications') ||
+              ('protection.projectcapsule.dev/replications' in o.metadata.labels && o.metadata.labels['protection.projectcapsule.dev/replications'] == 'true')
+            ))
+```
+
+The `resources` value is a legacy marker kept for compatibility. The `protected-by` and `protection.projectcapsule.dev/replications` markers are only set on objects whose [policy](/docs/operating/concepts/managed-resources/) has `protect: true`.
 
 ## GitOps
 

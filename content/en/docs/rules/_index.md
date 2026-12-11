@@ -9,14 +9,14 @@ description: >
 
 Namespace rules let administrators configure behavior for resources in Tenant
 namespaces. Use namespace selectors to give namespaces within the same Tenant
-different profiles. Rules can set workload properties and ListenerSet Gateway
-references during admission, then validate the resulting resources.
+different profiles. Rules can set workload properties, Ingress and Gateway
+classes, and ListenerSet Gateway references during admission, then validate the
+resulting resources.
 
 Rules cover two areas:
 
-- **[Mutate](/docs/rules/mutate/)**: apply typed workload settings to new Pods and Gateway references to ListenerSets in selected namespaces.
-
-- **[Enforcement](/docs/rules/enforcement/)**: control allowed workloads, ingress hostnames, service types, NetworkPolicy egress CIDRs, and namespace metadata.
+- **[Mutate](/docs/rules/mutate/)**: Mutate resources in selected namespaces.
+- **[Enforcement](/docs/rules/enforcement/)**: Enforce policies on resources in selected namespaces.
 
 See [Conditions](#conditions) for conditional mutation and enforcement.
 
@@ -29,7 +29,7 @@ subject.
 A Tenant rule's `namespaceSelector` selects its namespaces; omitting it selects
 all namespaces in that Tenant. Matching Tenant rules retain their declaration
 order in the namespace's effective RuleStatus, including rules containing only
-`mutate`. Tenant/Namespace templating and [audience](#audience) filtering apply
+`mutate`. Tenant/Namespace templating and [audience](/docs/operating/concepts/audiences/) filtering apply
 to both mutation and enforcement.
 
 ### Admission order
@@ -69,12 +69,22 @@ rewritten. Other Pod updates, deletes, and subresources do not run workload
 mutations. Rule or namespace-label changes affect new Pods and new ephemeral
 containers within the property's supported scope.
 
+`mutate[].ingress.classes.ingress` and `mutate[].ingress.classes.gateway` select
+the corresponding resource kind on main-resource creation and updates. Gateway API v1
+is the primary API; served `v1beta1` Gateway requests receive the same class
+rules for compatibility. See [class mutations](/docs/rules/mutate/ingress/#classes).
+
 `mutate[].ingress.listenerSets.parentRef` applies to
 `gateway.networking.k8s.io/v1` ListenerSets on main-resource creation and updates.
 Other kinds, deletes, and subresource updates are skipped. Rule and namespace-label
 changes affect subsequent admissions without reconciling existing ListenerSets.
 See [Ingress mutations](/docs/rules/mutate/ingress/) for merge, replacement, and
 Gateway attachment semantics.
+
+[Storage class mutations](/docs/rules/mutate/storage/) apply to PVCs and dynamic
+VolumeSnapshots on creation. [Device class mutations](/docs/rules/mutate/devices/)
+apply to ResourceClaims and ResourceClaimTemplates on creation. These families
+select their native resources without target lists.
 
 Each rule supports up to 64 mutation entries. Placement mutations do not
 accumulate duplicate entries when admission is reinvoked.
@@ -93,9 +103,9 @@ can narrow a policy's scope but cannot expand its supported operations.
 
 ## Audience
 
-Use `audience` to restrict a rule to requests made by specific users, groups,
-service accounts, or Capsule-defined subject categories. The property belongs to
-the root of a rule, alongside `mutate` and `enforce`:
+Use the shared [audience model](/docs/operating/concepts/audiences/) to select the
+request identities to which a rule applies. The property belongs to the root of
+a rule, alongside `mutate` and `enforce`:
 
 ```yaml
 spec:
@@ -115,148 +125,15 @@ spec:
                   - exp: "^INV-[0-9]{4}$"
 ```
 
-When `audience` is omitted or empty, the rule applies to every request selected
-by the rule.
+Audience filtering applies to both mutation and enforcement. A subject excluded
+from a rule is neither mutated nor validated by that rule; other applicable
+rules still apply. Namespace selection continues to determine where the rule is
+available.
 
-When an audience is configured, the rule applies if the requesting subject
-matches **at least one** entry. In other words, entries are combined with logical
-OR semantics. Audience matching is performed consistently for both validation
-and mutation, so a subject excluded from a rule is neither validated nor mutated
-by that rule.
-
-Audience filtering uses the actual identity on the Pod admission request. Pods
-created by a workload controller are normally submitted by that controller's
-service account, not by the user who originally created the Deployment or Job.
-Account for that distinction when combining `audience` with mutation or enforcement.
-
-The supported standard audience kinds are `User`, `Group`, and
-`ServiceAccount`:
-
-```yaml
-spec:
-  rules:
-    - audience:
-        # Match one exact Kubernetes username.
-        - kind: User
-          name: alice@example.com
-
-        # Match any request carrying this group.
-        - kind: Group
-          name: oidc:engineering
-
-        # Match one Kubernetes service account.
-        - kind: ServiceAccount
-          name: system:serviceaccount:delivery:deployer
-      enforce:
-        action: deny
-        metadata:
-          - apiGroups:
-              - v1
-            kinds:
-              - Namespace
-            labels:
-              pod-security.kubernetes.io/enforce:
-                managed: restricted
-```
-
-For `User`, `Group`, and `ServiceAccount`, `name` is compared with the identity
-information provided in the Kubernetes admission request. A service account is
-represented by its canonical Kubernetes username:
-
-```text
-system:serviceaccount:<namespace>:<service-account-name>
-```
-
-For example, a request from the `deployer` service account in the `delivery`
-namespace has the username
-`system:serviceaccount:delivery:deployer`.
-
-### Custom
-
-The `Custom` kind exposes audiences based on Capsule's internal identity and
-tenant resolution. Its `name` must be one of the supported values below.
-
-| **name** | **description** |
-|:---|:---|
-| `CapsuleUser` | Matches subjects listed by `configuration.Users()`. |
-| `Administrator` | Matches subjects listed by `configuration.Administrators()`. |
-| `TenantOwner` | Matches an owner of the tenant resolved for the current request. A request cannot match when no tenant can be resolved. |
-| `Controller` | Matches the service account used by the Capsule controller. |
-
-Custom audiences can be combined with standard audiences. The following rule
-applies to Capsule users, Capsule administrators, tenant owners, the Capsule
-controller, or members of the Kubernetes `system:masters` group:
-
-```yaml
-spec:
-  rules:
-    - audience:
-        - kind: Custom
-          name: CapsuleUser
-        - kind: Custom
-          name: Administrator
-        - kind: Custom
-          name: TenantOwner
-        - kind: Custom
-          name: Controller
-        - kind: Group
-          name: system:masters
-      enforce:
-        action: allow
-        metadata:
-          - apiGroups:
-              - v1
-            kinds:
-              - Namespace
-            annotations:
-              example.corp/cost-center:
-                default: II-1
-```
-
-`TenantOwner` is request-scoped. Capsule first resolves the tenant associated
-with the admission request and then checks the requesting subject against that
-tenant's owners. This makes it suitable for rules that should affect tenant
-owners but not unrelated Capsule users:
-
-```yaml
-spec:
-  rules:
-    - audience:
-        - kind: Custom
-          name: TenantOwner
-      enforce:
-        action: allow
-        metadata:
-          - kinds:
-              - ConfigMap
-            labels:
-              owner-managed:
-                default: "true"
-```
-
-`Controller` specifically identifies the Capsule controller service account. It
-is useful when internal reconciliation requests need different policy behavior
-from requests made by ordinary users:
-
-```yaml
-spec:
-  rules:
-    - audience:
-        - kind: Custom
-          name: Controller
-      enforce:
-        action: allow
-        metadata:
-          - kinds:
-              - Secret
-            labels:
-              capsule.clastix.io/reconciled:
-                managed: "true"
-```
-
-Unknown audience kinds and unsupported `Custom` names are rejected when the
-rule is admitted. This catches spelling mistakes and prevents a rule from being
-silently configured with an audience that can never match.
+See [Audiences](/docs/operating/concepts/audiences/) for standard and custom kinds,
+OR matching, and tenant context. For controller-created Pods, account for the
+[identity on the admission request](/docs/operating/concepts/audiences/#request-identity)
+when choosing an audience.
 
 ## Match expressions
 
@@ -308,7 +185,7 @@ at `mutate[].conditions` or `enforce.conditions`.
 | Location | Scope |
 |---|---|
 | `mutate[].conditions` | The entire mutation entry, within the property's supported targets and operations. |
-| `enforce.conditions` | The entire `enforce` block: workloads, Services, metadata, ingress, and storage, including metadata and resource request/limit mutations. |
+| `enforce.conditions` | The entire `enforce` block: workloads, Services, metadata, ingress, storage, and devices, including metadata and resource request/limit mutations. |
 
 A false mutation condition skips only its mutation entry. A false enforcement
 condition skips that `enforce` block, while sibling `mutate` entries and other
@@ -339,7 +216,7 @@ Check absent fields with `has(...)` and map membership with `in`. The
 [missing-value example](#set-a-value-only-when-it-is-missing) demonstrates both.
 The Pod node selector is at `object.spec.nodeSelector`; it is not a container
 property. Use `request.userInfo` for request identity, while keeping existing
-[audience](#audience) settings for straightforward subject selection.
+[audience](/docs/operating/concepts/audiences/) settings for straightforward subject selection.
 
 ### Evaluation
 
@@ -402,8 +279,9 @@ preserving custom scheduler names.
 ### Enforcement conditions
 
 `enforce.conditions` applies to every applicable policy in the enforcement
-block. For ingress policies, the conditions are evaluated only when the incoming
-resource kind is selected by `ingress.types`. Metadata policies can inspect the
+block. Ingress hostname conditions use the kinds selected by `ingress.types`;
+class conditions use the configured `classes.ingress` or `classes.gateway` family.
+Metadata policies can inspect the
 full resource, including its `spec` or `data`.
 
 For [storage volume rules](/docs/rules/enforcement/storage/), `object` is the
@@ -422,7 +300,10 @@ admission object. A condition based on a mutated field can therefore have a
 different result in the two phases.
 
 On Pod updates, conditional placement enforcement is reevaluated even when only
-labels or another condition input changes. Typed workload mutations apply on
+labels or another condition input changes.
+[Priority class enforcement](/docs/rules/enforcement/workloads/#updates) is
+reevaluated on such updates only when an allow or deny class rule has
+conditions. Typed workload mutations apply on
 creation, with the additional `security.readOnlyRootFilesystem` and
 `registries.imagePullPolicy` scope for new ephemeral containers. Conditions do not expand a policy's supported operations or
 subresources.

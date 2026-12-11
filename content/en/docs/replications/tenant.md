@@ -5,6 +5,11 @@ description: >
   Replicate resources across a Tenant's Namespaces as Tenant Owner
 ---
 
+Use [resource watches](/docs/replications/#resource-watches) to reconcile source changes
+between periodic resyncs.
+Enable [health checks](/docs/replications/#health-checks) to wait for applied
+resources to become healthy before reporting readiness.
+
 ## Overview
 
 `TenantResource` is a namespace-scoped CRD that lets Tenant owners automatically replicate Kubernetes resources across all Namespaces in their Tenant - without manual distribution or custom automation. It is the tenant-level counterpart to [GlobalTenantResource](/docs/replications/global/), which is reserved for cluster administrators.
@@ -41,9 +46,9 @@ Alice, the project lead for the `solar` tenant, wants to provision a PostgreSQL 
 ```bash
 $ kubectl get namespaces -l capsule.clastix.io/tenant=solar --show-labels
 NAME           STATUS   AGE   LABELS
-solar-1        Active   59s   capsule.clastix.io/tenant=solar,environment=production,kubernetes.io/metadata.name=solar-1,name=solar-1
-solar-2        Active   58s   capsule.clastix.io/tenant=solar,environment=production,kubernetes.io/metadata.name=solar-2,name=solar-2
-solar-system   Active   62s   capsule.clastix.io/tenant=solar,kubernetes.io/metadata.name=solar-system,name=solar-system
+solar-1        Active   59s   capsule.clastix.io/tenant=solar,environment=production,kubernetes.io/metadata.name=solar-1
+solar-2        Active   58s   capsule.clastix.io/tenant=solar,environment=production,kubernetes.io/metadata.name=solar-2
+solar-system   Active   62s   capsule.clastix.io/tenant=solar,kubernetes.io/metadata.name=solar-system
 ```
 
 She creates a `TenantResource` in `solar-system`:
@@ -79,7 +84,56 @@ spec:
               size: 1Gi
 ```
 
-Capsule replicates the `Cluster` resource into every Namespace matching the `namespaceSelector`. The Namespace where the `TenantResource` itself lives (`solar-system`) is automatically excluded, and Capsule injects labels to prevent the `TenantResource` from propagating into unowned Namespaces.
+Capsule replicates the `Cluster` resource into every Namespace of the Tenant matching the `namespaceSelector`. Here `solar-system` is not selected because it lacks the `environment: production` label. The Namespace where the `TenantResource` lives is **not** excluded automatically: without a `namespaceSelector`, or once its labels match, objects are replicated into it as well. A `TenantResource` can never replicate into Namespaces outside its own Tenant.
+
+**Permissions:** replication runs as the [`default` ServiceAccount](#default-serviceaccount) of the Namespace containing the `TenantResource` (`solar-system`). That ServiceAccount has no permissions by default, so this example only works once a ServiceAccount is allowed to manage `clusters.postgresql.cnpg.io` in every target Namespace. Without that, the `TenantResource` reports `reading managed target … forbidden`. See [Impersonation](#impersonation) and [Required Permissions](#required-permissions) for details.
+
+This example assumes the CNPG permissions are [aggregated to the `admin` ClusterRole](https://kubernetes.io/docs/reference/access-authn-authz/rbac/#aggregated-clusterroles), so Tenant owners can manage `Cluster` resources in their own Namespaces at all:
+
+```yaml
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: cnpg-admin
+  labels:
+    rbac.authorization.k8s.io/aggregate-to-admin: "true"
+rules:
+- apiGroups: ["postgresql.cnpg.io"]
+  resources: ["clusters"]
+  verbs: ["*"]
+```
+
+The `TenantResource` needs a ServiceAccount holding this role in every Namespace of the Tenant. [ServiceAccount promotion](/docs/tenants/rules/#promotions) lets Capsule create those bindings. Tenant owners cannot choose which `ClusterRoles` promoted ServiceAccounts receive, so the cluster administrator allows the `ClusterRole` once per Tenant (this requires [`allowServiceAccountPromotion`](/docs/operating/setup/configuration/#allowserviceaccountpromotion) to be enabled):
+
+```yaml
+apiVersion: capsule.clastix.io/v1beta2
+kind: Tenant
+metadata:
+  name: solar
+spec:
+  rules:
+    - permissions:
+        promotions:
+          - clusterRoles:
+              - cnpg-admin
+```
+
+Alice can then do the rest on her own: she creates a ServiceAccount in `solar-system`, promotes it, and lets the `TenantResource` run as that ServiceAccount:
+
+```bash
+kubectl -n solar-system create serviceaccount tenant-replicator
+kubectl -n solar-system label serviceaccount tenant-replicator projectcapsule.dev/promote=true
+```
+
+```yaml
+spec:
+  serviceAccount:
+    name: tenant-replicator
+```
+
+Capsule creates a `RoleBinding` for the promoted ServiceAccount in every Namespace of the Tenant, including Namespaces created later. Removing the label removes the bindings again, so keep the promotion for as long as the `TenantResource` exists: pruning on deletion runs as the same ServiceAccount and stalls until its permissions are restored. A ServiceAccount promoted this way only receives the `ClusterRoles` of the promotion rules, it does not become an owner of the Tenant.
+
+Once the permissions are in place, the Clusters appear in the selected Namespaces:
 
 ```bash
 $ kubectl get clusters.postgresql.cnpg.io -A
@@ -159,34 +213,38 @@ apiVersion: capsule.clastix.io/v1beta2
 kind: TenantResource
 metadata:
   name: tenant-resource-replications
+  namespace: wind-system
 spec:
   resyncPeriod: 60s
   resources:
     - namespacedItems:
 
       # Replicate all Configmaps labeled with projectcapsule.dev/replicate: "true"
+      # from the Namespace of the TenantResource (wind-system)
       - apiVersion: v1
         kind: ConfigMap
         selector:
           matchLabels:
             projectcapsule.dev/replicate: "true"
 
-      # Replicate all Configmaps labeled with projectcapsule.dev/replicate: "true" and in namespace capsule-system
+      # Replicate all Configmaps labeled with projectcapsule.dev/replicate: "true" in the Namespace wind-test
       - apiVersion: v1
         kind: ConfigMap
-        namespace: capsule-system
+        namespace: wind-test
         selector:
           matchLabels:
             projectcapsule.dev/replicate: "true"
 
-      # Replicate Configmap named "logging-config" in namespace capsule-system labeled with projectcapsule.dev/replicate: "true" and in namespace capsule-system
+      # Replicate the Configmap named "logging-config" in the Namespace wind-test
       - apiVersion: v1
         kind: ConfigMap
         name: logging-config
-        namespace: capsule-system
+        namespace: wind-test
 ```
 
-**Note**: Resources with the label `projectcapsule.dev/created-by: resources` are ignored by `namespacedItems` to prevent reconciliation loops.
+When `namespace` is omitted, the source is looked up in the Namespace of the `TenantResource`.
+
+**Note**: Resources with the label `projectcapsule.dev/created-by: replications` are ignored by `namespacedItems` to prevent reconciliation loops.
 
 If you try to define a cluster-scoped resource under `namespacedItems`, the reconciliation will fail immediately:
 
@@ -230,7 +288,7 @@ spec:
   resyncPeriod: 60s
   resources:
     - namespacedItems:
-      # Fetch ConfigMaps labeled with the tenant name and replicate them into each Tenant Namespace
+      # Fetch the ConfigMap "logging-config" from the Namespace of the TenantResource (wind-test)
       - apiVersion: v1
         kind: ConfigMap
         name: "logging-config"
@@ -242,7 +300,7 @@ This distributes the `ConfigMap` named `logging-config` to all other Namespaces 
 
 ##### Namespace
 
-Providing only `namespace` performs a `LIST` of all resources of that kind in that namespace:
+Providing only `namespace` performs a `LIST` of all resources of that kind in that namespace. The Namespace must belong to the same Tenant as the `TenantResource`:
 
 ```yaml
 ---
@@ -250,12 +308,13 @@ apiVersion: capsule.clastix.io/v1beta2
 kind: TenantResource
 metadata:
   name: tenant-resource-replications
+  namespace: wind-test
 spec:
   resources:
   - namespacedItems:
     - apiVersion: v1
       kind: ConfigMap
-      name: config-namespace
+      namespace: wind-prod
       optional: true
 ```
 
@@ -271,7 +330,7 @@ spec:
   resyncPeriod: 60s
   resources:
     - namespacedItems:
-      # Fetch ConfigMaps labeled with the tenant name and replicate them into each Tenant Namespace
+      # Fetch all Secrets from the Namespace "<tenant>-system" and replicate them into each Tenant Namespace
       - apiVersion: v1
         kind: Secret
         namespace: "{{tenant.name}}-system"
@@ -305,6 +364,7 @@ apiVersion: capsule.clastix.io/v1beta2
 kind: TenantResource
 metadata:
   name: app-config
+  namespace: wind-test
 spec:
   resources:
     - namespacedItems:
@@ -325,8 +385,12 @@ data:
 kind: ConfigMap
 metadata:
   labels:
-    projectcapsule.dev/created-by: resources
-    projectcapsule.dev/managed-by: resources
+    capsule.clastix.io/managed-by: wind
+    projectcapsule.dev/created-by: replications
+    projectcapsule.dev/managed-by: replications
+    projectcapsule.dev/protected-by: replications
+    projectcapsule.dev/tenant: wind
+    protection.projectcapsule.dev/replications: "true"
   name: app-config
   namespace: wind-prod
   resourceVersion: "784529"
@@ -345,7 +409,7 @@ spec:
   resyncPeriod: 60s
   resources:
     - namespacedItems:
-      # Fetch ConfigMaps labeled with the tenant name and replicate them into each Tenant Namespace
+      # Fetch ConfigMaps labeled with the tenant name from the TenantResource Namespace and replicate them into each Tenant Namespace
       - apiVersion: v1
         kind: ConfigMap
         selector:
@@ -560,7 +624,7 @@ data:
 
 ###### Zero
 
-**This is the default behavior.** Missing keys resolve to the zero value of their type (usually an empty string).
+**This is the default behavior.** A missing key resolves to the zero value of the context's value type, which is `nil`. Printing it renders `<no value>`, exactly like `invalid`. The difference is that reading a field *of* a missing key fails, because there is nothing to read it from.
 
 This definition with the missing context:
 
@@ -580,7 +644,7 @@ spec:
         metadata:
           name: show-key
         data:
-          value: {{ $.custom.account.name }}
+          value: {{ $.account }}
 ```
 
 Turns into after templating:
@@ -591,7 +655,13 @@ kind: ConfigMap
 metadata:
   name: show-key
 data:
-  value: ""
+  value: "<no value>"
+```
+
+Nested lookups such as `{{ $.custom.account.name }}` fail with `nil pointer evaluating interface {}.account` when `custom` is missing. Use `dig` or `default` to provide a fallback value:
+
+```yaml
+          value: {{ dig "custom" "account" "name" "" $ | quote }}
 ```
 
 ###### Error
@@ -632,7 +702,7 @@ missing-key   6       False   error running generator: template: tpl:7:13: execu
 
 #### Period
 
-`TenantResources` reconcile on the interval defined by `resyncPeriod`. The default is `60s`. Capsule does not watch source resources for changes; it reconciles periodically. A very short interval on large clusters with many Tenants and Namespaces can cause performance issues - tune this value accordingly.
+`TenantResources` reconcile on the interval defined by `resyncPeriod`. The default is `60s`. Optional [resource watches](/docs/replications/#resource-watches) can request earlier reconciliation when selected source resources change. A very short interval on large clusters with many Tenants and Namespaces can cause performance issues - tune this value accordingly.
 
 ```yaml
 apiVersion: capsule.clastix.io/v1beta2
@@ -646,11 +716,21 @@ spec:
     - namespacedItems:
         - apiVersion: v1
           kind: Secret
-          namespace: harbor-system
+          namespace: wind-system
           selector:
             matchLabels:
               tenant: renewable
 ```
+
+#### Health checks
+
+Set `spec.healthChecks.wait: true` to require healthy applied resources before `Ready=True`.
+`spec.healthChecks.timeout` sets the deadline, and `spec.healthChecks.expressions` can define
+custom CEL checks. Waiting is disabled by default.
+
+See [Health checks](/docs/replications/#health-checks) for examples, readiness and
+dependency behavior, and the target read permissions required by the execution
+ServiceAccount.
 
 #### Manual
 
@@ -694,27 +774,32 @@ spec:
         name: "config-namespace"
 ```
 
-If the ServiceAccount lacks the required RBAC, replication will fail with a permission error:
+If the ServiceAccount lacks the required RBAC, replication fails with a permission error. Failures while reading sources (`get`, `list`) are reported in the `Ready` condition of the `TenantResource`:
+
+```sh
+Ready=False/Failed: failed to get ConfigMap/logging-config: configmaps "logging-config" is forbidden: User "system:serviceaccount:wind-test:tenant-replicator" cannot get resource "configmaps" in API group "" in the namespace "wind-test"
+```
+
+Failures while applying a target are reported per item in `status.processedItems`:
 
 ```
   - kind: ConfigMap
     name: game-demo
-    namespace: wind-test
+    namespace: wind-prod
+    origin: 0/raw-0
     status:
-      created: true
-      message: 'apply failed for item 0/raw-0: applying object failed: configmaps
+      message: 'apply failed for item 0/raw-0: reading managed target: configmaps
         "game-demo" is forbidden: User "system:serviceaccount:wind-test:tenant-replicator"
-        cannot patch resource "configmaps" in API group "" in the namespace "wind-test"'
+        cannot get resource "configmaps" in API group "" in the namespace "wind-prod"'
       status: "False"
       type: Ready
     tenant: wind
     version: v1
 ```
 
-Grant the ServiceAccount the necessary permissions:
+Grant the ServiceAccount the necessary permissions in every Namespace of the Tenant. The recommended way is [ServiceAccount promotion](/docs/tenants/rules/#promotions): the cluster administrator creates a `ClusterRole` and allows it for promoted ServiceAccounts of the Tenant, and Capsule then creates the `RoleBindings` in all of its Namespaces, including ones created later. This requires [`allowServiceAccountPromotion`](/docs/operating/setup/configuration/#allowserviceaccountpromotion) to be enabled:
 
 ```yaml
----
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
@@ -725,38 +810,43 @@ rules:
   verbs: ["list", "get", "patch", "create", "delete"]
 ---
 apiVersion: capsule.clastix.io/v1beta2
-kind: TenantResource
+kind: Tenant
 metadata:
-  name: tenant-replicator-rbac
+  name: wind
 spec:
-  resyncPeriod: 60s
-  resources:
-    - rawItems:
-      - apiVersion: rbac.authorization.k8s.io/v1
-        kind: RoleBinding
-        metadata:
-          name: wind-replication
-        subjects:
-          - kind: ServiceAccount
-            name: tenant-replicator
-            namespace: wind-test
-        roleRef:
-          kind: ClusterRole
-          name: capsule-tenant-replications
-          apiGroup: rbac.authorization.k8s.io
+  rules:
+    - permissions:
+        promotions:
+          - clusterRoles:
+              - capsule-tenant-replications
 ```
+
+The Tenant owner then creates the ServiceAccount and promotes it. A ServiceAccount promoted this way only receives the `ClusterRoles` of the promotion rules, it does not become an owner of the Tenant:
+
+```bash
+kubectl -n wind-test create serviceaccount tenant-replicator
+kubectl -n wind-test label serviceaccount tenant-replicator projectcapsule.dev/promote=true
+```
+
+See [Example](#example) for a complete walkthrough. Removing the label removes the bindings again, so keep the promotion for as long as the `TenantResource` exists: pruning on deletion runs as the same ServiceAccount.
 
 #### Required Permissions
 
 The following permissions are required for each resource type managed by the replication feature:
 
-  * `get` (always required)
+  * `get` (always required, including reads of targets for health checks)
   * `create` (always required)
   * `patch` (always required)
   * `delete` (always required)
-  * `list` (required for [Namespaced Items](#namespaceditems) and [Context](#context))
+  * `list` (required for [Namespaced Items](#namespaceditems), [Context](#context), and resource-watch sources)
+  * `watch` (required for [resource-watch sources](/docs/replications/#watch-permissions-and-performance))
 
-Missing any of these will cause replication to fail.
+The execution ServiceAccount needs these verbs on every resource kind it replicates, in every Namespace of the Tenant the `TenantResource` replicates into (and in the source Namespaces for `namespacedItems` and `context`). Tenant owners can only grant permissions they hold themselves, so these are usually granted through [ServiceAccount promotion](#impersonation) with a `ClusterRole` that contains the verbs above.
+
+Grant the verbs needed by the operations you enable. Health checks reuse `get` on
+every target resource; source watches need both `list` and `watch`. See
+[health-check permissions](/docs/replications/#health-check-permissions) for a
+scoped target-read example and guidance on status reads.
 
 #### Default ServiceAccount
 
@@ -771,7 +861,7 @@ manager:
       tenantDefaultServiceAccount: "default"
 ```
 
-The default ServiceAccount must have sufficient RBAC. You can use a [GlobalTenantResource](/docs/replications/global/) to distribute the required `RoleBinding` across all Tenants:
+The default ServiceAccount must have sufficient RBAC in every Namespace it replicates into. A cluster administrator can use a [GlobalTenantResource](/docs/replications/global/) to distribute the required `RoleBinding` across all Tenants. Each Tenant has its own default ServiceAccount (the one in the Namespace of its `TenantResource`), so the subject is rendered per Tenant. The following example assumes the `TenantResource` objects live in the `<tenant>-system` Namespace:
 
 ```yaml
 ---
@@ -799,10 +889,10 @@ spec:
         subjects:
           - kind: ServiceAccount
             name: default
-            namespace: wind-test
+            namespace: "{{tenant.name}}-system"
         roleRef:
           kind: ClusterRole
-          name: capsule-tenant-replications
+          name: capsule-default-namespace
           apiGroup: rbac.authorization.k8s.io
 ```
 
@@ -833,7 +923,7 @@ apiVersion: capsule.clastix.io/v1beta2
 kind: TenantResource
 metadata:
   name: namespace-profile
-  namespace: solar-uat
+  namespace: solar-system
 spec:
   resources:
     - policy:
@@ -942,11 +1032,12 @@ spec:
           kind: Secret
           metadata:
             name: myregistrykey
-            namespace: awesomeapps
           data:
-            .dockerconfigjson: UmVhbGx5IHJlYWxseSByZWVlZWVlZWVlZWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGx5eXl5eXl5eXl5eXl5eXl5eXl5eSBsbGxsbGxsbGxsbGxsbG9vb29vb29vb29vb29vb29vb29vb29vb29vb25ubm5ubm5ubm5ubm5ubm5ubm5ubm5ubmdnZ2dnZ2dnZ2dnZ2dnZ2dnZ2cgYXV0aCBrZXlzCg==
+            .dockerconfigjson: eyJhdXRocyI6eyJyZWdpc3RyeS5leGFtcGxlLmNvbSI6eyJ1c2VybmFtZSI6InVzZXIiLCJwYXNzd29yZCI6InBhc3MiLCJhdXRoIjoiZFhObGNqcHdZWE56In19fQ==
           type: kubernetes.io/dockerconfigjson
 ```
+
+The Secret is created in every Namespace of the Tenant. A `metadata.namespace` on a replicated item is ignored, the target Namespace is always determined by the `TenantResource`.
 
 The status reflects whether a dependency is not yet ready:
 
@@ -1045,7 +1136,7 @@ spec:
                 {{- toYAML $ | nindent 4 }}
 ```
 
-A useful use case for this can be to add all imagePullSecrets to the `default` service account, so users don't have to add these manually to their deployment spec. In the example below, all the secrets with the label `imagePullSecret: "true"` are selected from the current Namespace. The names of these secrets are added to the `default` service account's `.imagePullSecrets` for all Namespaces of the Tenant:
+A useful use case for this can be to add all imagePullSecrets to the `default` service account, so users don't have to add these manually to their deployment spec. In the example below, all the secrets with the label `imagePullSecret: "true"` are selected from each Namespace of the Tenant (`namespace: "{{.namespace}}"`). The names of the secrets found in a Namespace are added to the `default` service account's `.imagePullSecrets` in that same Namespace:
 
 ```yaml
 ---
@@ -1088,7 +1179,7 @@ spec:
 
 #### Base Context
 
-The following context is always available in generator templates. The `tenant` key is always present.
+The following context is always available in generator templates: `tenant` (the owning Tenant), `namespace` (the Namespace currently being rendered) and `replications` (the metadata of the `TenantResource` itself). Entries loaded with [Context](#context) are added under their `index` name.
 
 ```yaml
 tenant:
@@ -1102,6 +1193,12 @@ tenant:
         name: wind
         resourceVersion: "4038"
         uid: 93992a2b-cba4-4d33-9d09-da8fc0bfe93c
+    rbac:
+        - kind: User
+          name: joe
+          roles:
+            - admin
+            - capsule-namespace-deleter
     spec:
         additionalRoleBindings:
             - clusterRoleName: view
@@ -1123,9 +1220,6 @@ tenant:
                     tenant: wind
     status:
         classes:
-            priority:
-                - system-cluster-critical
-                - system-node-critical
             storage:
                 - standard
         conditions:
@@ -1187,8 +1281,6 @@ tenant:
 
 
 namespace:
-    apiVersion: v1
-    kind: Namespace
     metadata:
         creationTimestamp: "2026-02-06T09:54:30Z"
         labels:
@@ -1207,15 +1299,34 @@ namespace:
             - kubernetes
     status:
         phase: Active
+
+
+replications:
+    metadata:
+        creationTimestamp: "2026-02-06T10:12:41Z"
+        finalizers:
+            - controller.projectcapsule.dev/finalize
+        generation: 1
+        labels:
+            capsule.clastix.io/managed-by: wind
+            projectcapsule.dev/tenant: wind
+        name: tenant-sops-providers
+        namespace: wind-test
+        resourceVersion: "4521"
+        uid: 6c950ae7-1554-415f-8877-d4e8a3ede898
 ```
 
 ### Monitoring
 
-Currently mainly the conditions of `TenantResources` are exposed as metrics:
+The conditions of `TenantResources` are exposed as gauges. With health checks enabled,
+`Healthy` is exported alongside `Ready` and `Cordoned`. See
+[health-check metrics](/docs/replications/#health-check-metrics) for values and
+lifecycle behavior:
 
 ```
 # HELP capsule_resource_condition The current condition status of a tenant resource.
 # TYPE capsule_resource_condition gauge
 capsule_resource_condition{condition="Cordoned",name="templated-forbidden-namespace",target_namespace="e2e-tenantresource-ssa-system"} 0
 capsule_resource_condition{condition="Ready",name="templated-forbidden-namespace",target_namespace="e2e-tenantresource-ssa-system"} 1
+capsule_resource_condition{condition="Healthy",name="templated-forbidden-namespace",target_namespace="e2e-tenantresource-ssa-system"} 1
 ```
