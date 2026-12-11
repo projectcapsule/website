@@ -1,4 +1,4 @@
-{{- $events := site.Data.events.events | default (slice) -}}
+{{- $events := hugo.Data.events.events | default (slice) -}}
 {{- $upcoming := slice -}}
 {{- $past := slice -}}
 {{- $now := now -}}

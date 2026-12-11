@@ -1,4 +1,4 @@
-{{- $resources := sort site.Data.resources.resources "date" "desc" -}}
+{{- $resources := sort hugo.Data.resources.resources "date" "desc" -}}
 {{- $years := slice -}}
 {{- $types := slice "video" "article" "presentation" -}}
 {{- $typeLabels := dict "video" "Videos" "article" "Articles" "presentation" "Presentations" -}}

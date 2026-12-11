@@ -6,6 +6,6 @@ isFolder: true
 type: docs
 cascade:
   - type: "docs"
-    _target:
+    target:
       path: "/**"
 ---
