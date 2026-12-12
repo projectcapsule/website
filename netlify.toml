@@ -15,7 +15,7 @@ command = "npm run hugo -- --gc --minify --baseURL $URL"
 # releases, `npm install` links the `sass` command to the pure-JS sass package,
 # which Hugo cannot drive, instead of to sass-embedded.
 NODE_VERSION = "24"
-GO_VERSION = "1.27.4"
+GO_VERSION = "1.27.5"
 # Hugo 0.170 folded the extended edition into the standard one and stopped
 # publishing most hugo_extended_* archives, so have the hugo-extended package
 # download the standard archive.
