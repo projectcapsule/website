@@ -1,5 +1,11 @@
 # Development
 
+## Deployment
+
+CNCF Netlify deploys the site on every merge to `main`, and posts a deploy preview with a unique
+URL on every pull request. A local setup is optional: it is for previewing changes before
+pushing and for running the same checks as CI.
+
 ## Environment
 
 Install [Devbox](https://www.jetify.com/docs/devbox/installing_devbox), then run:
@@ -14,8 +20,17 @@ pinned in `devbox.lock`. `task setup` installs Node.js dependencies from
 `package-lock.json` and both prek Git hooks. Run the commands below inside the
 Devbox shell, or prefix them with `devbox run`, for example `devbox run task lychee`.
 
-Hugo is pinned to 0.134.0 for compatibility with the current Docsy 0.11.0 theme.
-Upgrade Hugo and Docsy together. CI uses the same tools and committed Go modules.
+Hugo, Dart Sass and the Docsy theme have to be upgraded together: Docsy 0.18
+needs Hugo 0.160.1 or later and compiles its SCSS with Dart Sass, which Hugo
+looks up as the `sass` command (Devbox provides `dart-sass`, Netlify the
+`sass-embedded` npm package). Docsy is the `github.com/docsy/docsy/theme` Hugo
+module, and its npm dependencies (Bootstrap and Font Awesome) are listed in
+`packages/hugoautogen`, which `hugo mod npm pack` generates. After updating
+Docsy or editing `package.json`, run `hugo mod npm pack` and `npm install`;
+Hugo warns at build time when the two are out of sync. CI uses the same tools
+and committed Go modules. Hugo 0.170 folded the extended edition into the
+standard one, so Devbox sets `HUGO_NO_EXTENDED=1` to make the `hugo-extended`
+package download the standard Hugo archive.
 
 ## Tasks
 
@@ -31,6 +46,7 @@ Run `task --list` to see the available tasks.
 | `task apidocs:capsule` | Regenerate only Capsule API docs |
 | `task apidocs:proxy` | Regenerate only Capsule Proxy API docs |
 | `task apidocs:check` | Compare generated API docs without changing source files |
+| `task lint:zizmor` | Security-lint the GitHub Actions workflows |
 | `task hooks:install` | Install the commit and push hooks |
 | `task hooks` | Run commit hooks against all files |
 
@@ -75,7 +91,6 @@ Run hooks manually:
 prek run                                      # staged files
 task hooks                                    # all files, commit stage
 prek run trailing-whitespace                   # one commit hook
-prek run lychee                               # link check at commit stage
 prek run --hook-stage pre-push lychee          # link check at push stage
 prek run --hook-stage pre-push apidocs-check   # API docs check
 ```
@@ -88,12 +103,11 @@ prek run --hook-stage pre-push apidocs-check   # API docs check
 | `check-yaml` | commit | Validate YAML syntax |
 | `check-merge-conflict` | commit | Detect merge conflict markers |
 | `yamllint` | commit | Lint YAML style |
-| `lychee` | commit, push | Check documentation links |
+| `lychee` | push | Check documentation links |
 | `apidocs-check` | push | Check generated API docs |
 
 Formatting and YAML hooks run only against `content/`, excluding the generated
-API reference files. Lychee always runs its full check at both commit and push
-stages. The API docs check runs at push time.
+API reference files. The link check and the API docs check run only at push time.
 
 Update pinned hook repository revisions with:
 
@@ -111,7 +125,7 @@ The site publishes a Markdown rendition of every page and an `llms.txt` index so
 | Markdown page templates | `layouts/_default/single.markdown.md`, `layouts/_default/list.markdown.md`, `layouts/partials/markdown/` |
 | Markdown variants of Docsy shortcodes | `layouts/shortcodes/*.markdown.md` (`tabpane`, `tab`, `alert`, `pageinfo`) |
 | `/llms.txt` | `layouts/index.llms.txt`, `layouts/partials/llms/entries.llms.txt` |
-| Hidden pointer to `llms.txt` at the top of every HTML page | `layouts/partials/capsule/llms-directive.html`, rendered by the `baseof.html` copies in `layouts/docs/`, `layouts/_default/` and `layouts/single/` (Docsy 0.11 has no body-start hook) |
+| Hidden pointer to `llms.txt` at the top of every HTML page | `layouts/partials/llms-directive.html`, which replaces Docsy's partial of the same name; Docsy's `baseof.html` templates and `layouts/single/` render it right after `<body>` |
 | `.md` URLs and `Accept: text/markdown` negotiation | `netlify/edge-functions/markdown.ts` plus the `Vary` header rules in `netlify.toml` (Netlify only) |
 | CLOMonitor target URL | `.clomonitor.yml` |
 

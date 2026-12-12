@@ -26,7 +26,7 @@
             Filter</button>
     </div>
     
-    {{ $resources := $.Site.Data.resources.resources }}
+    {{ $resources := hugo.Data.resources.resources }}
     {{ $years := slice }}
     {{ range $resources }}
         {{ $years = $years | append (time.Format "2006" .date) }}

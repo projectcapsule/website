@@ -1,7 +1,7 @@
 <a class="td-offset-anchor"></a>
 <div class="page td-content container">
   <div class="row mt-5" style="display: flex; flex-wrap: wrap; align-items: stretch;">
-    {{ $support := .Site.Data.support.companies }}
+    {{ $support := hugo.Data.support.companies }}
     {{ range $support }}
     {{ $background := default "#8147D2" .background }}
     <div class="col-12 py-2 col-md-6 d-flex">
