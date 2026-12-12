@@ -1,4 +1,4 @@
-{{ $resources := $.Site.Data.resources.resources }}
+{{ $resources := hugo.Data.resources.resources }}
 <div class="filter ml-5">
     <div>
         <h5>Type</h5>
@@ -24,7 +24,7 @@
     </div>
     <div class="mt-5">
         <h5>Year</h5>
-        {{ $resources := $.Site.Data.resources.resources }}
+        {{ $resources := hugo.Data.resources.resources }}
         {{ $years := slice }}
         {{ range $resources }}
             {{- if .date }}

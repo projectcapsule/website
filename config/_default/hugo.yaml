@@ -1,5 +1,4 @@
 baseURL: /
-theme: docsy
 title: Capsule
 contentDir: content/en
 defaultContentLanguage: en
@@ -55,6 +54,7 @@ params:
   ui:
     breadcrumb_disable: true
     navbar_logo: true
+    navbar_theme: dark
     navbar_translucent_over_cover_disable: false
     sidebar_menu_compact: true
     sidebar_search_disable: false
@@ -89,10 +89,9 @@ permalinks:
   blog: '/:section/:year/:month/:day/:slug/'
 imaging:
   resampleFilter: CatmullRom
-  quality: 75
 languages:
   en:
-    languageName: English
+    label: English
     weight: 1
     params:
       title: Project Capsule
@@ -143,34 +142,9 @@ outputs:
     - markdown
 module:
   hugoVersion:
-    extended: true
+    min: 0.160.1
   imports:
-    - path: github.com/google/docsy
-      disable: false
-     #mounts:
-     #- source: assets/scss
-     #  target: assets/scss/docsy
-     #- source: content
-     #  target
-     #- source: static
-     #  target: static
-     #- source: layouts
-     #  target: layouts
-     #- source: data
-     #  target: data
-     #- source: assets
-     #  target: assets
-     #- source: i18n
-     #  target: i18n
-     #- source: archetypes
-     #  target: archetypes
-     #- source: node_modules/bootstrap
-     #  target: assets/vendor/bootstrap
-     #- source: node_modules/@fortawesome/fontawesome-free
-     #  target: assets/vendor/Font-Awesome
-     #- source: node_modules/@fortawesome/fontawesome-free/webfonts
-     #  target: static/webfonts
-    - path: github.com/google/docsy/dependencies
+    - path: github.com/docsy/docsy/theme
       disable: false
     - path: github.com/mfg92/hugo-shortcode-gallery
       disable: false
@@ -185,31 +159,31 @@ menu:
   main:
     - name: Docs
       url: /docs/
-      pre: <i class='fas fa-book'></i>
+      pre: <i class='fas fa-book fa-width-auto'></i>
       weight: 11
     - name: Ecosystem
       url: /ecosystem/
-      pre: <i class='fas fa-store'></i>
+      pre: <i class='fas fa-store fa-width-auto'></i>
       weight: 12
 
     - name: Adopters
       url: /adopters/
-      pre: <i class='fas fa-users'></i>
+      pre: <i class='fas fa-users fa-width-auto'></i>
       weight: 13
 
     - name: Support
       url: /support/
-      pre: <i class='fas fa-briefcase'></i>
+      pre: <i class='fas fa-briefcase fa-width-auto'></i>
       weight: 16
 
     - name: Resources
       url: /project/resources/
-      pre: <i class="fa-solid fa-circle-info"></i>
+      pre: <i class="fa-solid fa-circle-info fa-width-auto"></i>
       weight: 17
 
     - name: Project
       url: /project/
-      pre: <i class='fas fa-flask'></i>
+      pre: <i class='fas fa-flask fa-width-auto'></i>
       weight: 18
 
 # Disable the file-system cache for remote resources (resources.GetRemote).

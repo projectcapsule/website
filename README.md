@@ -9,63 +9,18 @@ a Hugo module. CNCF Netlify deploys `main` and previews every pull request.
 
 ## Running locally
 
-<<<<<<< HEAD
-For Docsy documentation, see [Docsy user guide][].
-
-This Docsy Example Project is hosted on [Netlify][] at [example.docsy.dev][].
-You can view deploy logs from the [deploy section of the project's Netlify
-dashboard][deploys], or this [alternate dashboard][].
-
-This is not an officially supported Google product. This project is currently maintained.
-
-## Using the Docsy Example Project as a template
-
-A simple way to get started is to use this project as a template, which gives you a site project that is set up and ready to use. To do this:
-
-1. Use the dropdown for switching branches/tags to change to the **latest** released tag.
-
-2. Click **Use this template**.
-
-3. Select a name for your new project and click **Create repository from template**.
-
-4. Make your own local working copy of your new repo using git clone, replacing https://github.com/me/example.git with your repo’s web URL:
-
-```bash
-git clone --depth 1 https://github.com/me/example.git
-```
-
-You can now edit your own versions of the site’s source files.
-
-## Running the website locally
-
-Install [Devbox](https://www.jetify.com/docs/devbox/installing_devbox) to get the
-project's development tools, including Hugo Extended, Node.js, Go, Task, prek, and
-Lychee. From the repository root, run:
+The tooling (Hugo, Go, Node.js, Task, prek, lychee) is provided by
+[Devbox](https://www.jetify.com/docs/devbox/installing_devbox), so there is nothing else to
+install.
 
 ```bash
 devbox shell
-task setup
-task serve
+task setup    # once: installs Node.js dependencies and the Git hooks
+task serve    # http://localhost:1313
 ```
 
-Open <http://localhost:1313> to preview the site. Check documentation links locally
-with:
-
-```bash
-task lychee
-```
-
-See [DEVELOPMENT.md](DEVELOPMENT.md) for the available tasks and Git hook setup.
-
-## Running a container locally
-=======
-`npm install` brings in the pinned extended Hugo, so `npx` runs the version the site is
-deployed with. A `go` toolchain is also needed, to fetch the Docsy module.
-
-```bash
-npm install
-npx hugo server   # http://localhost:1313
-```
+Outside the shell, prefix a task with `devbox run`, for example `devbox run task serve`.
+`task build` builds the production site into `public/`. Run `task --list` for all tasks.
 
 ## Generated API reference
 
@@ -73,15 +28,15 @@ npx hugo server   # http://localhost:1313
 and capsule-proxy CRDs. Edit those upstream, not these files, then regenerate:
 
 ```bash
-make apidocs              # both repositories at main, so unreleased CRDs
-make apidocs REF=v0.10.6  # one ref, used for both repositories
+task apidocs                       # both repositories at main, so unreleased CRDs
+task apidocs:capsule REF=v0.12.0   # one repository at a specific ref
 ```
 
 ## Contributing
->>>>>>> 69f84ecda17339f5b199618ab341bc084082143e
 
-Pages live under `content/en/`. See [CONTRIBUTING.md](CONTRIBUTING.md) for the pull request
-workflow and [DEVELOPMENT.md](DEVELOPMENT.md) for the pre-commit hooks and link checker.
+Pages live under `content/en/`. A local setup is optional, as Netlify posts a deploy preview on
+every pull request. See [CONTRIBUTING.md](CONTRIBUTING.md) for the pull request workflow and
+[DEVELOPMENT.md](DEVELOPMENT.md) for the tasks, Git hooks and link checker.
 
 ## License
 

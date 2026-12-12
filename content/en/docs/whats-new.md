@@ -28,6 +28,12 @@ outputs:
 
 * **Capsule**: [Resource policies](/docs/operating/concepts/managed-resources/#resource-policy) for `TenantResource` and `GlobalTenantResource` add conditional application and control over resource adoption, protection, and cleanup.
 
+* **Capsule**: The Helm chart has new OpenShift toggles. See the [OpenShift guide](/docs/operating/setup/openshift/#helm-chart-values) for a complete values example:
+
+   * [`global.openshift.enabled`](/docs/operating/setup/openshift/#openshift-toggle): Configures OpenShift in one go.
+   * `global.openshift.requiredScc`: Sets the SCC requested on all pods (default `restricted-v2`). With `restricted-v3`, `hostUsers: false` is set on all pods, including the jobs.
+   * [`openshift.etcdEncryption.enabled`](/docs/operating/setup/openshift/#etcd-encryption): Excludes the OpenShift `kube-storage-version-migrator` from the replication webhook, which is required for `TenantResource` and `GlobalTenantResource` replication when etcd encryption is enabled.
+
 * **Capsule**: The rules API now offers more ways to configure and enforce namespace profiles:
 
    * [Workload Placement Mutation](/docs/rules/mutate/workloads/#placement): Configure schedulers, node selectors, tolerations, affinity, and topology spread constraints on new Pods with merge or replace actions.
@@ -35,6 +41,7 @@ outputs:
    * [Workload Read-only Root Filesystem Mutation](/docs/rules/mutate/workloads/#read-only-root-filesystem): Set `security.readOnlyRootFilesystem` for selected regular, init, and newly added ephemeral containers.
    * [Workload Seccomp Mutation](/docs/rules/mutate/workloads/#seccomp): Default or replace Pod-level seccomp profiles, including node-local profile paths.
    * [Workload AppArmor Mutation](/docs/rules/mutate/workloads/#apparmor): Default or replace Pod-level AppArmor profiles, including named profiles loaded on nodes.
+   * [ListenerSet Gateway Reference Mutation](/docs/rules/mutate/ingress/#listenersets): Default or replace Gateway parent references on ListenerSet creation and updates in selected namespaces, with Tenant/Namespace templates. The API group and kind default to `gateway.networking.k8s.io` and `Gateway`.
    * [Mutation Conditions](/docs/rules/#mutation-conditions): Apply individual mutation entries conditionally with CEL expressions that inspect the resource and admission request.
    * [Workload Placement Enforcement](/docs/rules/enforcement/workloads/#placement): Control which schedulers, node selectors, tolerations, affinity rules, and topology spread constraints workloads may use.
    * [Workload Type Enforcement](/docs/rules/enforcement/workloads/#select-workloads): Allow, deny, or audit selected workload kinds, such as blocking DaemonSets in application namespaces.
