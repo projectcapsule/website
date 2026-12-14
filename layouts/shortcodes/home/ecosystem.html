@@ -7,7 +7,7 @@
      full list there: `integration: true` to opt in, `display: false` to opt
      a page back out while its page is still a stub. */ -}}
 
-{{- $e := site.Data.homepage.ecosystem -}}
+{{- $e := hugo.Data.homepage.ecosystem -}}
 {{- $tagged := where (where site.RegularPages "Section" "ecosystem") "Params.integration" true -}}
 
 {{- $items := slice -}}

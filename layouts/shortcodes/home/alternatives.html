@@ -8,7 +8,7 @@
      col-lg-4 rather than col-md-6: at three cards the latter orphans the third
      on a row of its own. Below lg they stack full width instead. */ -}}
 
-{{- $a := site.Data.homepage.alternatives -}}
+{{- $a := hugo.Data.homepage.alternatives -}}
 
 <h2 class="home-section__title">{{ $a.title }}</h2>
 <p class="home-section__intro">{{ $a.intro | markdownify }}</p>

@@ -11,9 +11,9 @@
 
      Only the first copy is real to a screen reader or the tab key. */ -}}
 
-{{- $a := site.Data.homepage.adopters -}}
+{{- $a := hugo.Data.homepage.adopters -}}
 {{- /* An adopter with no logo has nothing to put on the strip. */ -}}
-{{- $items := where (sort site.Data.adopters.adopters "name") "logo" "!=" nil -}}
+{{- $items := where (sort hugo.Data.adopters.adopters "name") "logo" "!=" nil -}}
 {{- /* Read by the script below too. */ -}}
 {{- $copies := 3 -}}
 

@@ -1,4 +1,4 @@
-{{- $events := .Site.Data.events.events | default (slice) -}}
+{{- $events := hugo.Data.events.events | default (slice) -}}
 {{- $htmlOutput := .OutputFormats.Get "HTML" -}}
 {{- $rssOutput := .OutputFormats.Get "RSS" -}}
 {{- printf "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?>\n" | safeHTML -}}
@@ -7,7 +7,7 @@
     <title>Project Capsule Events</title>
     <link>{{ $htmlOutput.Permalink }}</link>
     <description>Project Capsule community events and appearances.</description>
-    <language>{{ .Site.Language.LanguageCode | default "en" }}</language>
+    <language>{{ .Site.Language.Locale | default "en" }}</language>
     <lastBuildDate>{{ now.Format "Mon, 02 Jan 2006 15:04:05 -0700" }}</lastBuildDate>
     <atom:link href="{{ $rssOutput.Permalink }}" rel="self" type="application/rss+xml" />
     {{- range sort $events "start" "asc" }}
