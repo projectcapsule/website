@@ -74,6 +74,135 @@ spec:
   validationActions: ["Deny"]{{< /tab >}}
 {{% /tabpane %}}
 
+### Enforce EmptDir Requests/Limits
+
+By Defaults `emptyDir` Volumes do not have any limits. This could lead to a situation, where a tenant fills up the node disk. To avoid this, you can enforce limits on `emptyDir` volumes. You may also consider restricting the usage of `emptyDir` with the `medium: Memory` option, as this could lead to memory exhaustion on the node.
+
+{{% tabpane lang="yaml" %}}
+  {{% tab header="**Engines**:" disabled=true /%}}
+  {{< tab header="Kyverno" >}}
+---
+# Source: https://kyverno.io/policies/other-mpol/add-emptydir-sizelimit/add-emptydir-sizelimit/
+# Scoped to Tenant Namespaces, sets 250Mi, and only patches emptyDir volumes
+# (other volumes, such as the projected service account token, contain atomic lists and cannot be patched).
+# Controllers are not mutated (autogen is disabled), their Pods are.
+# CREATE only: Pod specs are immutable, so mutating on UPDATE blocks updates of existing Pods, such as finalizer removal.
+apiVersion: policies.kyverno.io/v1
+kind: MutatingPolicy
+metadata:
+  name: add-emptydir-sizelimit
+spec:
+  autogen:
+    podControllers:
+      controllers: []
+  matchConstraints:
+    namespaceSelector:
+      matchExpressions:
+        - key: capsule.clastix.io/tenant
+          operator: Exists
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE"]
+        resources: ["pods"]
+  mutations:
+    - patchType: ApplyConfiguration
+      applyConfiguration:
+        expression: >-
+          Object{
+            spec: Object.spec{
+              volumes: object.spec.?volumes.orValue([]).filter(v, has(v.emptyDir)).map(v,
+                Object.spec.volumes{
+                  name: v.name,
+                  emptyDir: Object.spec.volumes.emptyDir{
+                    sizeLimit: has(v.emptyDir.sizeLimit) ? v.emptyDir.sizeLimit : "250Mi"
+                  }
+                }
+              )
+            }
+          }{{< /tab >}}
+{{% /tabpane %}}
+
+### Block Ephemeral Containers
+
+Ephemeral containers, enabled by default in Kubernetes 1.23, allow users to use the `kubectl debug` functionality and attach a temporary container to an existing Pod. This may potentially be used to gain access to unauthorized information executing inside one or more containers in that Pod. This policy blocks the use of ephemeral containers.
+
+{{% tabpane lang="yaml" %}}
+  {{% tab header="**Engines**:" disabled=true /%}}
+    {{< tab header="VAP" >}}
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: block-ephemeral-containers
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      # 1) Regular Pods (ensure spec doesn't carry ephemeralContainers)
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        resources: ["pods"]
+        operations: ["CREATE","UPDATE"]
+        scope: "Namespaced"
+      # 2) Subresource used by `kubectl debug` to inject ephemeral containers
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        resources: ["pods/ephemeralcontainers"]
+        operations: ["UPDATE","CREATE"]  # UPDATE is typical, CREATE included for future-proofing
+        scope: "Namespaced"
+  validations:
+    # Deny any request that targets the pods/ephemeralcontainers subresource
+    - expression: request.subResource != "ephemeralcontainers"
+      message: "Ephemeral (debug) containers are not permitted (subresource)."
+    # For direct Pod create/update, allow only if the field is absent or empty
+    - expression: >
+        !has(object.spec.ephemeralContainers) ||
+        size(object.spec.ephemeralContainers) == 0
+      message: "Ephemeral (debug) containers are not permitted in Pod specs."
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: block-ephemeral-containers-binding
+spec:
+  policyName: block-ephemeral-containers
+  validationActions: ["Deny"]
+  matchResources:
+    namespaceSelector:
+      matchExpressions:
+        - key: capsule.clastix.io/tenant
+          operator: Exists{{< /tab >}}
+  {{< tab header="Kyverno" >}}
+---
+# Source: https://kyverno.io/policies/other-vpol/block-ephemeral-containers/block-ephemeral-containers/
+# Scoped to Tenant Namespaces and enforced. Container names can be allowed with a PolicyException.
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: block-ephemeral-containers
+spec:
+  validationActions: [Deny]
+  evaluation:
+    background:
+      enabled: false
+  matchConstraints:
+    namespaceSelector:
+      matchExpressions:
+        - key: capsule.clastix.io/tenant
+          operator: Exists
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["pods", "pods/ephemeralcontainers"]
+  validations:
+    - expression: >-
+        object.spec.?ephemeralContainers.orValue([]).all(container,
+          has(exceptions.allowedValues) && string(container.name) in exceptions.allowedValues)
+      message: "Ephemeral (debug) containers are not permitted."{{< /tab >}}
+{{% /tabpane %}}
+
 ## Certificates
 
 ### Deny ClusterIssuer in Certificates

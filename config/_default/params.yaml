@@ -10,10 +10,12 @@ version_menu: "Releases"
 # The version number for the version of the docs represented in this doc set.
 # Used in the "version-banner" partial to display a version number for the
 # current doc set.
-version: v0.15
+version: v0.16
 url_latest_version: https://projectcapsule.dev
 archived_version: false
 versions:
+- version: v0.16
+  url: https://release-0-16.projectcapsule.dev
 - version: v0.15
   url: https://release-0-15.projectcapsule.dev
 - version: v0.14
