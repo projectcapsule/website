@@ -3,7 +3,7 @@
 
 <div class="adopters">
     <div class="row justify-content-center">
-        {{ range sort $.Site.Data.adopters.adopters "name" }}
+        {{ range sort hugo.Data.adopters.adopters "name" }}
         <div class="col d-flex justify-content-center mt-4">
             <div class="td-card card mb-4" style="width: 250px;"> <!-- Fixed width for all cards -->
                 <div class="card-header text-center card-secondary">

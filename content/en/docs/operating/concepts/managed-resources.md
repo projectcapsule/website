@@ -6,53 +6,6 @@ aliases:
   - /docs/resource-permits/server-side-apply/
   - /docs/resource-leases/managed-resources/
   - /docs/resource-leases/server-side-apply/
-<<<<<<< HEAD
-description: Resource ownership, server-side apply, protection, cleanup policies, and status.
----
-
-Capsule uses a shared resource manager to apply Kubernetes objects, track their
-ownership, and prune them when they leave scope. `TenantResource`,
-`GlobalTenantResource`, `ResourcePermitTemplate`, and
-`GlobalResourcePermitTemplate` share `spec.resources[].policy`. Each block controls
-its generated resources, allowing namespaces within a tenant to receive different
-configuration and lifecycle behavior.
-
-## Apply and ownership model
-
-Capsule uses Kubernetes server-side apply (SSA) with a stable field manager for each
-managing parent. A ResourcePermit manager is derived from the request UID:
-
-```text
-projectcapsule.dev/resource/resourcepermit/<request-uid>
-```
-
-SSA allows Capsule and another manager to own different fields on the same object.
-When both managers claim the same field, Kubernetes reports an apply conflict unless
-Capsule is configured to force ownership.
-
-For Resource Permits, Capsule renders every target before approval and stores the concrete
-manifests and their policies in `.status.request.resources`. That snapshot—not the
-mutable source template—is the source of truth for review, apply, and cleanup.
-
-## Resource policy
-
-One policy applies to every target in a resource group:
-
-```yaml
-resources:
-  - policy:
-      creation: Owner
-      protect: true
-      force: false
-      deletion: Remove
-    targets:
-      - apiVersion: v1
-        kind: ConfigMap
-        metadata:
-          name: temporary-settings
-```
-
-=======
 description: >
   Ownership, server-side apply, resource policies, and status for TenantResource
   and GlobalTenantResource replications.
@@ -129,7 +82,6 @@ spec:
 The same resource block can be used in a `TenantResource` to distribute the
 ConfigMap within a single Tenant.
 
->>>>>>> 69f84ecda17339f5b199618ab341bc084082143e
 | Field | Values | Default | Behavior |
 | --- | --- | --- | --- |
 | `creation` | `Owner`, `Merge` | `Owner` | Whether an existing object may be adopted |
@@ -138,17 +90,10 @@ ConfigMap within a single Tenant.
 | `deletion` | `Remove`, `Orphan` | `Remove` | What happens when the parent stops managing the object |
 | `condition` | CEL boolean expression | Omitted | Whether to apply rendered content to each destination |
 
-<<<<<<< HEAD
-`Owner` requires Capsule to have created the target. If an object with the same
-identity already exists and was not created for the managing API, reconciliation
-fails. `Merge` adopts an existing object when possible and creates it otherwise. Use
-`Merge` only when the workflow intentionally manages fields on pre-existing objects.
-=======
 `Owner` creates an absent target and manages objects created by the applying
 controller. An unrelated existing object with the same identity causes an ownership
 error. `Merge` adopts an existing object when possible and creates it otherwise. Use
 `Merge` when the replication should manage fields on existing objects.
->>>>>>> 69f84ecda17339f5b199618ab341bc084082143e
 
 `force: true` resolves SSA conflicts by taking ownership of the rendered fields. It
 does not bypass Kubernetes RBAC, admission, or schema validation, and can displace
@@ -160,15 +105,9 @@ except for the controller and the resolved execution ServiceAccount. Disable
 protection only when another actor must modify the object during its managed lifetime.
 
 With `deletion: Remove`, when multiple Capsule resource managers share an adopted
-<<<<<<< HEAD
-target, removing one manager preserves the shared tracking and protection metadata while another
-Capsule resource manager remains. The final departing manager removes that
-metadata without deleting fields owned by external managers.
-=======
 target, removing one manager preserves the shared tracking and protection metadata
 while another Capsule resource manager remains. The final departing manager removes
 that metadata without deleting fields owned by external managers.
->>>>>>> 69f84ecda17339f5b199618ab341bc084082143e
 
 Cleanup depends on both the deletion policy and whether Capsule created or adopted the
 object:
@@ -178,30 +117,6 @@ object:
 | `Remove` | Delete the object | Relinquish managed fields and tracking |
 | `Orphan` | Keep the object and remove tracking/protection | Keep the object and applied fields, then remove tracking/protection |
 
-<<<<<<< HEAD
-`Orphan` can leave privileges or configuration behind after the parent expires, so it
-should be an explicit design choice.
-
-## Apply conditions
-
-Set `spec.resources[].policy.condition` on `TenantResource`,
-`GlobalTenantResource`, `ResourcePermitTemplate`, or
-`GlobalResourcePermitTemplate`. One expression applies independently to every
-destination produced by that resource block; separate blocks can use different
-conditions. The expression must return a boolean and may contain up to 4096
-characters. Omit the field to keep unconditional apply; an empty or whitespace-only
-expression is not a substitute for omitting it.
-
-| Input | Meaning |
-| --- | --- |
-| `object` | The existing destination resource, read using the execution identity; `null` if it does not exist. It is not the rendered candidate. |
-| `now` | The UTC timestamp at evaluation time. Use `timestamp(...)` and `duration(...)` for time comparisons. |
-
-Apply conditions use CEL directly. There is no `self`, `.self`, Go-template
-expansion, or access to template parameters/context in this expression. Load
-context and render the desired resource through the existing template API. The
-condition then decides whether that rendered resource may be applied.
-=======
 Cleanup runs when a target leaves the desired replication output, including
 namespace or Tenant deselection, resource block removal, or deletion of the
 replication. It uses the last successfully reconciled policy recorded for that
@@ -231,7 +146,6 @@ expansion, or access to template context in this expression. Load context and
 render the desired resource through [generators](/docs/operating/concepts/templating/).
 Rendering happens before condition evaluation, so a condition cannot suppress
 context-loading or template errors.
->>>>>>> 69f84ecda17339f5b199618ab341bc084082143e
 
 For example, create a target only when it is absent:
 

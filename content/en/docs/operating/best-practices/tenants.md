@@ -43,6 +43,13 @@ and [Networking](/docs/operating/best-practices/networking/) into one ordered
 * Set all three Pod Security version labels to a version supported by your
   cluster. This example pins them to `v1.36`. Applications must supply security
   contexts that satisfy `restricted`; these rules do not generate those fields.
+* On OpenShift, also block tenant users from changing OpenShift-managed
+  namespace labels and annotations, such as `openshift.io/run-level`, to
+  prevent SecurityContextConstraints bypasses. See
+  [Example Tenant and TenantOwners](/docs/operating/setup/openshift/#example-tenant-and-tenantowners)
+  in the OpenShift guide. OpenShift manages the `pod-security.kubernetes.io/*`
+  labels based on the SCCs, so review the Pod Security rules of this baseline
+  before applying it there.
 
 ## Reference
 
@@ -124,6 +131,52 @@ deliberate exceptions. Add them only under reviewed namespace selectors, with
 the selecting labels under platform control. Review [rule order and scope](/docs/rules/#order-and-scope)
 when composing further rules so a later decision does not unintentionally
 relax the baseline.
+
+## Namespace Label Allow-List
+
+Instead of adding a deny rule for every sensitive label, deny all prefixed
+namespace label keys for Tenant users and re-allow approved prefixes.
+Unprefixed keys stay allowed.
+
+```yaml
+spec:
+  rules:
+    # Deny every prefixed namespace label key for Tenant users.
+    - audience:
+        - kind: Custom
+          name: CapsuleUser
+      enforce:
+        action: deny
+        metadata:
+          - apiGroups: [v1]
+            kinds: [Namespace]
+            labels:
+              "*/*": {}
+
+    # Re-allow the approved prefixes with any value.
+    - audience:
+        - kind: Custom
+          name: CapsuleUser
+      enforce:
+        action: allow
+        metadata:
+          - apiGroups: [v1]
+            kinds: [Namespace]
+            labels:
+              "team.company.com/*":
+                values:
+                  - exp: ".*"
+```
+
+* **Order:** the [last matching rule wins](/docs/rules/enforcement/metadata/#actions-and-order).
+* **Audience:** without it, the denial also blocks administrators and
+  controllers that label Tenant namespaces.
+* **GitOps:** a shared controller applying tenant manifests under its own
+  identity bypasses the rule. Have it impersonate a service account in the
+  Tenant, such as with
+  [ArgoCD sync impersonation](https://argo-cd.readthedocs.io/en/stable/operator-manual/app-sync-using-impersonation/).
+
+The same pattern works for namespace annotations.
 
 ## Complete the Platform Setup
 

@@ -1,4 +1,4 @@
-{{ $resources := $.Site.Data.resources.resources }}
+{{ $resources := hugo.Data.resources.resources }}
 
 {{ range first 3 (where $resources "title" "!=" nil) }}
     {{ partial "resource.html" . }}

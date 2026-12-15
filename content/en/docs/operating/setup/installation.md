@@ -289,8 +289,40 @@ It's strongly advised to exclude system-critical components from the Capsule web
 ```yaml
 webhooks:
   matchConditions:
+    - name: exclude-trusted-system-serviceaccounts
+      expression: >-
+        !has(request.userInfo.username) ||
+        !["kube-system", "kube-public", "kyverno-system"].exists(ns,
+          request.userInfo.username.startsWith("system:serviceaccount:" + ns + ":")
+        )
+```
+
+You may need to adjust the match conditions based on the specific system-critical components and namespaces present in your cluster. Exclude any control plane components from the Capsule webhooks by using the following match condition.
+
+```yaml
+webhooks:
+  matchConditions:
     - name: exclude-control-plane
       expression: '!(request.userInfo.username in ["system:apiserver", "system:kube-controller-manager", "system:kube-scheduler"]) && !("system:nodes" in request.userInfo.groups) && !("system:serviceaccounts:kube-system" in request.userInfo.groups)'
+```
+
+You may also have other system-critical components or namespaces that may block Capsule, Kyverno is a good example. You should consider excluding them from the Capsule webhooks using appropriate match conditions. In Kyverno Helm-Values this would look like this:
+
+```yaml
+config:
+  resourceFiltersExcludeNamespaces:
+    - kube-system
+    - kube-public
+    - capsule-system
+
+  # Exempt trusted callers, regardless of the target namespace.
+  matchConditions:
+    - name: exclude-trusted-system-serviceaccounts
+      expression: >-
+        !has(request.userInfo.username) ||
+        !["kube-system", "kube-public", "capsule-system"].exists(ns,
+          request.userInfo.username.startsWith("system:serviceaccount:" + ns + ":")
+        )
 ```
 
 #### Nodes
@@ -372,7 +404,7 @@ Visit the [ArgoCD Integration](/ecosystem/integrations/argocd/) for more options
 Manifests to get you started with ArgoCD. For ArgoCD you might need to skip the validation of the `CapsuleConfiguration` resources, otherwise there might be errors on the first install:
 
 {{% alert title="Information" color="warning" %}}
-The `Validate=false` option is required for the CapsuleConfiguration resource, because ArgoCD tries to validate the resource before the Capsule CRDs are installed via our CRD Lifecycle hook. [Upstream Issue](https://github.com/argoproj/argo-cd/issues/16144). This has mainly been observed in ArgoCD Applications using Service-Side Diff/Apply.
+The `Validate=false` option is required for the CapsuleConfiguration resource, because ArgoCD tries to validate the resource before the Capsule CRDs are installed via our CRD Lifecycle hook. [Upstream Issue](https://github.com/argoproj/argo-cd/issues/16144). This has mainly been observed in ArgoCD Applications using Server-Side Diff/Apply.
 {{% /alert %}}
 
 ```yaml

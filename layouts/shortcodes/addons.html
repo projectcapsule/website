@@ -10,7 +10,7 @@
 
 
     <div class="row mt-5">
-        {{ $support := .Site.Data.addons.addons }}
+        {{ $support := hugo.Data.addons.addons }}
         {{ range $support }}
         {{ $background := default "#802A78" .background }}
         <div class="col-12 py-2 col-md-6 env-item" 

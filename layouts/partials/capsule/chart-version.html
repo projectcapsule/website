@@ -13,13 +13,13 @@
 {{- $scratch.Set "chartVersion" "" -}}
 
 {{- $helmIndexURL := "https://projectcapsule.github.io/charts/index.yaml" -}}
-{{- $remote := resources.GetRemote $helmIndexURL -}}
+{{- $remote := try (resources.GetRemote $helmIndexURL) -}}
 
-{{- if $remote.Err -}}
+{{- if or $remote.Err (not $remote.Value) -}}
   {{- /* Remote fetch failed; we can't do better than a placeholder. */ -}}
   {{- "latest" -}}
 {{- else -}}
-  {{- $data := $remote | transform.Unmarshal -}}
+  {{- $data := $remote.Value | transform.Unmarshal -}}
   {{- $entries := index $data "entries" -}}
   {{- $capsuleCharts := index $entries "capsule" -}}
 
@@ -38,9 +38,9 @@
       {{- $prefix := printf "%s." $minor -}}
 
       {{- range $capsuleCharts -}}
-        {{- $current := $.Scratch.Get "chartVersion" -}}
+        {{- $current := $scratch.Get "chartVersion" -}}
         {{- if and (eq $current "") (or (hasPrefix .version $prefix) (eq .version $minor)) -}}
-          {{- $.Scratch.Set "chartVersion" .version -}}
+          {{- $scratch.Set "chartVersion" .version -}}
         {{- end -}}
       {{- end -}}
 
