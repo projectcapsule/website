@@ -271,7 +271,7 @@ spec:
   resources:
     - namespaceSelector:
         matchLabels:
-          capsule.clastix.io/tenant: example
+          capsule.clastix.io/tenant: solar
       rawItems:
         - apiVersion: v1
           kind: LimitRange

@@ -180,7 +180,7 @@ metadata:
 spec:
   tenantSelector:
     matchLabels:
-      capsule.clastix.io/tenant: wind
+      kubernetes.io/metadata.name: wind
   resyncPeriod: 360s
   pruningOnDelete: true
   resources:

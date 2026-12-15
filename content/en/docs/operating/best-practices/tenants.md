@@ -3,12 +3,13 @@ title: Tenants
 weight: 1
 aliases:
   - /docs/operating/best-practices/images/
-description: A complete Tenant combining the workload and networking best-practice baseline
+description: A complete Tenant combining workload, networking, and credential best practices
 ---
 
 Use this complete Tenant as a starting point for application namespaces. It
-combines the compatible baseline policies from [Workloads](/docs/operating/best-practices/workloads/)
-and [Networking](/docs/operating/best-practices/networking/) into one ordered
+combines the compatible baseline policies from [Workloads](/docs/operating/best-practices/workloads/),
+[Networking](/docs/operating/best-practices/networking/), and
+[ServiceAccount credentials](/docs/operating/best-practices/#block-static-serviceaccount-tokens) into one ordered
 `spec.rules` list. All namespaces in this Tenant receive the same baseline.
 
 ## Included Policies
@@ -25,6 +26,8 @@ and [Networking](/docs/operating/best-practices/networking/) into one ordered
 | Priority | Default to and allow only `tenant-standard`. |
 | Services | Allow only `ClusterIP` and deny every external IP. |
 | Namespace trust | Deny adding or changing `company.com/system` on Tenant namespaces. |
+| Credentials | Deny the annotation required to create legacy ServiceAccount token Secrets. |
+| DRA admin access | Keep administrative device access disabled by denying `resource.kubernetes.io/admin-access: "true"` on Tenant namespaces. |
 
 ## Before Applying
 
@@ -97,6 +100,12 @@ PriorityClass settings.
 - comment: "Reserve this trusted-platform label for administrator-managed namespaces."
   title: Protect platform trust labels
   url: /docs/rules/enforcement/metadata/#deny-metadata-values
+- comment: "Prevent creation of legacy ServiceAccount token Secrets."
+  title: Block static ServiceAccount tokens
+  url: /docs/operating/best-practices/#block-static-serviceaccount-tokens
+- comment: "Keep DRA administrative access disabled in application namespaces."
+  title: Disable DRA admin access
+  url: /docs/operating/best-practices/tenants/#dra-administrative-access
 {{< /tenant-example >}}
 
 ## How the Policies Combine
@@ -177,6 +186,33 @@ spec:
   [ArgoCD sync impersonation](https://argo-cd.readthedocs.io/en/stable/operator-manual/app-sync-using-impersonation/).
 
 The same pattern works for namespace annotations.
+## DRA Administrative Access
+
+Keep [Dynamic Resource Allocation (DRA) administrative access](https://kubernetes.io/docs/concepts/scheduling-eviction/dynamic-resource-allocation/#admin-access)
+disabled by default in application Tenant namespaces. A ResourceClaim or
+ResourceClaimTemplate with `adminAccess: true` can access devices already in
+use by other workloads and may receive additional permissions from the device
+driver. Restricting DeviceClasses alone does not prevent this privileged mode.
+
+Kubernetes permits these requests in namespaces labeled
+`resource.kubernetes.io/admin-access: "true"`. Keep that label absent and prevent
+Tenant users from enabling it. The example's final metadata rule denies the
+`"true"` value on namespace creation and on updates that add or change the
+label. Namespaces without the label, the value `"false"`, and updates removing
+the label remain allowed. Ordinary DRA requests remain available, subject to
+any configured DeviceClass restrictions.
+
+Apply this rule to every application Tenant without namespace selectors,
+audiences, or conditions, so the restriction covers every namespace and caller.
+Review later rules and managed metadata to ensure they do not enable the label.
+Reserve administrative device access for separately reviewed namespaces under
+platform control.
+
+Before applying the baseline, remove any existing
+`resource.kubernetes.io/admin-access: "true"` labels. Metadata validation skips
+unchanged values on updates, so the denial does not clean up existing labels.
+Also review existing claims and running workloads with `adminAccess: true`;
+removing the label does not revoke device access from running workloads.
 
 ## Complete the Platform Setup
 
