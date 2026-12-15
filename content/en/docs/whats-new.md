@@ -22,6 +22,9 @@ the core and replication controllers. These highlights cover changes from
 ## Security 🔒
 
 * Advisory [GHSA-pvhj-cqh2-rpq8](https://github.com/projectcapsule/capsule-proxy/security/advisories/GHSA-pvhj-cqh2-rpq8) - **High** - Tenant Owners could grant themselves cross-tenant and cluster-scoped read access through `clusterResources` in a namespaced `ProxySetting`. Affects Capsule Proxy `<= 0.14.1`.
+* Advisory [GHSA-j46m-jg7v-mcch](https://github.com/projectcapsule/capsule/security/advisories/GHSA-j46m-jg7v-mcch) - **Moderate** - Tenant StorageClass allow-list restrictions could be bypassed because the effective `PersistentVolumeClaim` storage class was not validated.
+* Advisory [GHSA-hmrx-qjw7-8p9q](https://github.com/projectcapsule/capsule/security/advisories/GHSA-hmrx-qjw7-8p9q) - **Moderate** - Ingress hostname rules were skipped for `HTTPRoute` resources submitted as `gateway.networking.k8s.io/v1beta1`.
+* Advisory [GHSA-grpm-6xcv-8q2x](https://github.com/projectcapsule/capsule/security/advisories/GHSA-grpm-6xcv-8q2x) - **Moderate** - Tenant owners could permanently override platform-managed replica counts on protected replicated objects through the `scale` subresource, which was not covered by the `TenantResource` admission webhooks.
 * **(Enterprise)**: Projectcapsule is now providing their releases on an immutable OCI registry, which allows users to verify the integrity of the images and provides a more secure way to distribute the images. Which is not possible on GHCR due to the fact that GHCR does not support immutability of images.
 * [OpenShift] Added documentation showing how to prevent CapsuleUsers from modifying OpenShift-managed namespace labels and annotations, including `openshift.io/run-level`, to help prevent SecurityContextConstraints bypasses. [Read More](/docs/operating/setup/openshift/#example-tenant-and-tenantowners)
 
