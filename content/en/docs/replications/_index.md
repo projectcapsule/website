@@ -702,3 +702,22 @@ Stored objects that have not passed through admission again keep a runtime fallb
 to their legacy settings, including legacy protection and pruning behavior. Their
 missing policies are converted the next time they are admitted. Cleanup uses the
 last successfully reconciled policy even after a block or its parent is removed.
+
+## Webhook matching
+
+The replications admission webhook checks replication markers on both the new and
+previous object. Checking the previous object ensures that removing a protection
+label cannot bypass protection. Scale requests are also checked, because the scale
+subresource does not carry its parent object's labels.
+
+If you override `webhooks.hooks.replications.matchConditions`, guard against null
+label maps before testing membership or reading a label value. Server-side apply
+can produce `metadata.labels: null` when clearing a custom resource's labels.
+`has(o.metadata.labels)` alone does not exclude that value; use:
+
+```cel
+o != null && has(o.metadata.labels) && o.metadata.labels != null
+```
+
+Apply this guard to each object inspected by the marker condition. Keep the
+webhook's `failurePolicy: Fail` so admission errors cannot bypass protection.
